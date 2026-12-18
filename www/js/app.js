@@ -197,7 +197,10 @@ function initMap(){
     map.on('zoom zoomend', updateMeasureDotPositions);
     updateReticleCoordinates();
     //setBasemap('osm');
-    loadAllMapsFromDB();
+    loadAllMapsFromDB().then(checkSharedFile).catch(err=>{
+        console.error('Gagal membuka file yang dibagikan:',err);
+        alert('Gagal membuka file yang dibagikan: '+err.message);
+    });
     window._gpsWatchId = null;
     initGPSWatcher();
     initOrientationWatcher();
@@ -1488,36 +1491,74 @@ function uploadMaps(){
     input.type='file';
     input.accept='.kmz,.kml,.pdf,.geopdf,application/pdf,application/vnd.google-earth.kmz,application/vnd.google-earth.kml+xml';
     input.multiple=true;
-    input.onchange=async(e)=>{
-        const files=Array.from(e.target.files||[]);
-        if(!files.length)return;
-        let ok=0, fail=0;
-        for(const file of files){
-            const lower=(file.name||'').toLowerCase();
-            try{
-                if(lower.endsWith('.kmz')||lower.endsWith('.kml')){
-                    showConversionProgress(file.name,5);
-                    const data=await file.arrayBuffer();
-                    showConversionProgress(file.name,70);
-                    const m={id:'map_'+Date.now()+'_'+Math.random().toString(36).substr(2,4),name:file.name,type:lower.endsWith('.kmz')?'kmz':'kml',fileData:data,geojson:{type:'FeatureCollection',features:[]},created:new Date().toISOString(),isActive:false,source:'upload'};
-                    await saveMapToDB(m);mapCollection.push(m);showConversionProgress(file.name,100);ok++;
-                }else if(lower.endsWith('.pdf')||lower.endsWith('.geopdf')){
-                    showConversionProgress(file.name,5);
-                    const data=await file.arrayBuffer();
-                    showConversionProgress(file.name,10);
-                    const result=await convertGeoPDFToWebP(data,file.name,pct=>showConversionProgress(file.name,pct));
-                    const m={id:'map_'+Date.now()+'_'+Math.random().toString(36).substr(2,4),name:file.name.replace(/\.[^/.]+$/,'')+'.webp',type:'webp_json',fileData:data,webpData:result.webpData,metadata:result.metadata,geojson:{type:'FeatureCollection',features:[]},created:new Date().toISOString(),isActive:false,source:'geopdf',isGeoPDF:true,converted:true,bounds:result.metadata.bounds,minZoom:1,maxZoom:22,jsonData:JSON.stringify(result.metadata)};
-                    await saveMapToDB(m);mapCollection.push(m);showConversionProgress(file.name,100);ok++;
-                }else{fail++;showNotification('⚠️ Format tidak didukung: '+file.name,3000);}
-            }catch(err){
-                fail++;console.error(err);
-                if(err.message!=='Pemilihan georeferensi dibatalkan.')alert('Gagal memproses '+file.name+': '+err.message);
-            }
-        }
-        renderLibraryContent();renderPointsView();
-        if(ok)showNotification('✅ '+ok+' peta berhasil diupload'+(fail?' ('+fail+' gagal)':''),3500);
-    };
+    input.onchange=async e=>processMapUploadFiles(Array.from(e.target.files||[]));
     input.click();
+}
+
+async function processMapUploadFiles(files){
+    if(!files.length)return{ok:0,fail:0};
+    let ok=0,fail=0;
+    const importedMaps=[];
+    for(const file of files){
+        const lower=(file.name||'').toLowerCase();
+        try{
+            if(lower.endsWith('.kmz')||lower.endsWith('.kml')){
+                showConversionProgress(file.name,5);
+                const data=await file.arrayBuffer();
+                showConversionProgress(file.name,70);
+                const m={id:'map_'+Date.now()+'_'+Math.random().toString(36).substr(2,4),name:file.name,type:lower.endsWith('.kmz')?'kmz':'kml',fileData:data,geojson:{type:'FeatureCollection',features:[]},created:new Date().toISOString(),isActive:false,source:'upload'};
+                await saveMapToDB(m);mapCollection.push(m);importedMaps.push(m);showConversionProgress(file.name,100);ok++;
+            }else if(lower.endsWith('.pdf')||lower.endsWith('.geopdf')){
+                showConversionProgress(file.name,5);
+                const data=await file.arrayBuffer();
+                showConversionProgress(file.name,10);
+                const result=await convertGeoPDFToWebP(data,file.name,pct=>showConversionProgress(file.name,pct));
+                const m={id:'map_'+Date.now()+'_'+Math.random().toString(36).substr(2,4),name:file.name.replace(/\.[^/.]+$/,'')+'.webp',type:'webp_json',fileData:data,webpData:result.webpData,metadata:result.metadata,geojson:{type:'FeatureCollection',features:[]},created:new Date().toISOString(),isActive:false,source:'geopdf',isGeoPDF:true,converted:true,bounds:result.metadata.bounds,minZoom:1,maxZoom:22,jsonData:JSON.stringify(result.metadata)};
+                await saveMapToDB(m);mapCollection.push(m);importedMaps.push(m);showConversionProgress(file.name,100);ok++;
+            }else{fail++;showNotification('⚠️ Format tidak didukung: '+file.name,3000);}
+        }catch(err){
+            fail++;console.error(err);
+            if(err.message!=='Pemilihan georeferensi dibatalkan.')alert('Gagal memproses '+file.name+': '+err.message);
+        }
+    }
+    renderLibraryContent();renderPointsView();
+    if(ok)showNotification('✅ '+ok+' peta berhasil diupload'+(fail?' ('+fail+' gagal)':''),3500);
+    return{ok,fail,maps:importedMaps};
+}
+
+async function checkSharedFile(){
+    const params=new URLSearchParams(location.search);
+    if(!params.has('shared'))return;
+    const shareError=params.get('shareError');
+    history.replaceState({},'',location.pathname);
+    if(shareError){
+        alert(shareError==='missing'
+            ?'File yang dibagikan tidak ditemukan. Silakan coba lagi.'
+            :'Gagal menyimpan file yang dibagikan. Silakan coba lagi.');
+        return;
+    }
+    if(!('caches' in window)){
+        alert('Penyimpanan file bersama tidak tersedia di browser ini.');
+        return;
+    }
+    const cache=await caches.open('shared-files');
+    const cacheKey=new URL('shared-file',document.baseURI);
+    const res=await cache.match(cacheKey);
+    if(!res){
+        alert('File yang dibagikan tidak ditemukan. Silakan coba lagi.');
+        return;
+    }
+    const name=decodeURIComponent(res.headers.get('X-Filename')||'');
+    const blob=await res.blob();
+    const ext=(name.split('.').pop()||'').toLowerCase();
+    const file=new File([blob],name||'shared.'+ext,{type:blob.type});
+    await cache.delete(cacheKey);
+    if(!['kml','kmz','pdf','geopdf'].includes(ext)){
+        alert('Format file tidak didukung: '+(name||'tanpa nama'));
+        return;
+    }
+    const result=await processMapUploadFiles([file]);
+    if(result.ok)activateMap(result.maps[0].id);
 }
 
 function getMapFileIconId(mapData){
