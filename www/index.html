@@ -69,12 +69,6 @@
 </svg>
 
 <div class="toolbar" style="display:flex; align-items:center; justify-content:space-between; padding:0 10px;">
-    <button class="tool-btn" id="btn-location" onclick="centerToGPS()" title="Pusatkan GPS" style="display:none;">
-        <svg class="icon"><use href="#icon-crosshair"></use></svg>
-    </button>
-    <button class="tool-btn" id="btn-pin" onclick="addWaypointAtReticle()" title="Tambah Titik" style="display:none;">
-        <svg class="icon"><use href="#icon-pin"></use></svg>
-    </button>
     <div id="coords-display" style="color:#ffffff;text-align:center;font-size:14px;font-weight:500;line-height:1.3;font-family:monospace;display:none;padding:0 4px;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
         <div id="lng">0.000000</div>
         <div id="lat">0.000000</div>
@@ -104,6 +98,16 @@
 
 <div id="map-view" class="view">
     <div id="map"></div>
+    <div id="map-right-controls" class="map-right-controls" aria-label="Kontrol peta">
+        <button type="button" id="map-zoom-in" aria-label="Perbesar peta" title="Perbesar">+</button>
+        <button type="button" id="map-zoom-out" aria-label="Perkecil peta" title="Perkecil">−</button>
+        <button class="tool-btn" id="btn-pin" onclick="addWaypointAtReticle()" title="Tambah Titik" aria-label="Tambah Titik" style="display:none;">
+            <svg class="icon"><use href="#icon-pin"></use></svg>
+        </button>
+        <button class="tool-btn" id="btn-location" onclick="centerToGPS()" title="Pusatkan GPS" aria-label="Pusatkan GPS" style="display:none;">
+            <svg class="icon"><use href="#icon-crosshair"></use></svg>
+        </button>
+    </div>
     <div id="measure-box" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #ffffff; padding: 8px 16px; border-radius: 10px; display: none; flex-direction: column; font-family: -apple-system, BlinkMacSystemFont, sans-serif; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5); gap: 8px; max-width: 95%; pointer-events: auto; white-space: nowrap;">
         <div style="display:flex; align-items:center; gap:12px; justify-content:center;">
             <div id="measure-dist-row" style="display:none; align-items:center; gap:4px; font-size:13px;">
@@ -123,7 +127,8 @@
             <button id="measure-finish-btn" style="background: rgba(255,255,255,0.15); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold; display: none; flex-shrink: 0; justify-content: center; align-items: center; line-height: 1;">=</button>
         </div>
     </div>
-    <div class="crosshair"><div class="crosshair-center"></div></div>
+    <div class="crosshair" aria-hidden="true"><div class="crosshair-center"></div></div>
+    <div id="crosshair-distance" class="crosshair-distance" aria-live="polite">— m</div>
     <div id="active-layers-overlay" class="active-layers-overlay map-only-control" style="visibility:hidden;"></div>
     <div id="gps-overlay" class="gps-overlay map-only-control" style="visibility:hidden; cursor:pointer;" onclick="refreshGPS()" title="Klik untuk refresh GPS">
         <div style="display:flex; align-items:center; gap:1px; flex-wrap:nowrap;">

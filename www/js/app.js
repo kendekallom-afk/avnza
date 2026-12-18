@@ -191,6 +191,12 @@ async function deletePhotoQuiet(photoId){if(!photoId)return;try{await deletePhot
 // ===== MAP INIT =====
 function initMap(){
     map = L.map('map', { zoomControl: false, maxZoom: 22, rotate: true, touchRotate: true }).setView([-2.66491, 118.85193], 15);
+    const mapRightControls = document.getElementById('map-right-controls');
+    if (mapRightControls) {
+        L.DomEvent.disableClickPropagation(mapRightControls);
+        document.getElementById('map-zoom-in').addEventListener('click', function(){ map.zoomIn(); });
+        document.getElementById('map-zoom-out').addEventListener('click', function(){ map.zoomOut(); });
+    }
     map.createPane('measurePane');
     map.getPane('measurePane').style.zIndex = 700;
     map.on('rotate', function() { applyHeadingRotation(); updateMeasureDotPositions(); });
@@ -217,6 +223,18 @@ function updateReticleCoordinates(){
     const c = (typeof getCrosshairLatLng === 'function' && getCrosshairLatLng()) || map.getCenter();
     document.getElementById('lat').innerText = c.lat.toFixed(6);
     document.getElementById('lng').innerText = c.lng.toFixed(6);
+    updateCrosshairDistance(c);
+}
+
+function updateCrosshairDistance(crosshairPosition){
+    const distanceEl = document.getElementById('crosshair-distance');
+    if (!distanceEl) return;
+    if (!map || !latestCoords || !Number.isFinite(latestCoords.lat) || !Number.isFinite(latestCoords.lng)) {
+       distanceEl.textContent = '— m';
+       return;
+    }
+    const position = crosshairPosition || getCrosshairLatLng() || map.getCenter();
+    distanceEl.textContent = formatDist(map.distance(position, [latestCoords.lat, latestCoords.lng]));
 }
 
 // ===== ⚠️ GDAL: path sudah diubah ke lokal =====
@@ -257,10 +275,12 @@ function centerToGPS() {
     if (latestCoords) {
         map.setView([latestCoords.lat, latestCoords.lng], z);
         updateUserMarker(latestCoords.lat, latestCoords.lng);
+        updateCrosshairDistance();
     } else {
         navigator.geolocation.getCurrentPosition(
             function(pos) {
                 latestCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                updateCrosshairDistance();
                 map.setView([latestCoords.lat, latestCoords.lng], z);
                 updateUserMarker(latestCoords.lat, latestCoords.lng);
                 applyHeadingRotation();
@@ -401,6 +421,7 @@ function startGPS() {
         function(pos) {
             const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy);
             latestCoords = { lat: lat, lng: lng };
+            updateCrosshairDistance();
             updateUserMarker(lat, lng);
             if (latEl) latEl.innerText = lat.toFixed(6);
             if (lngEl) lngEl.innerText = lng.toFixed(6);
@@ -1879,13 +1900,125 @@ function parseKMLToLeaflet(kmlText, mapData) {
                     const polygon=L.polygon(ll,{...defaultStyle,...customStyle}).addTo(lg);
                     polygon.on('click',event=>{
                         if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
-                        openPolygonStyleModal(polygon,mapData,styleKey,name);
+                        openPolygonInfoPopup(event.latlng,polygon,mapData,styleKey,name,pm);
                     });
                 }
             }
         }
     }
     return lg;
+}
+
+function getKmlExtendedFieldValues(placemark){
+    const extendedData=Array.from(placemark.getElementsByTagName('*')).find(element=>element.localName==='ExtendedData');
+    if(!extendedData)return [];
+    return Array.from(extendedData.getElementsByTagName('*'))
+        .filter(element=>element.localName==='Data'||element.localName==='SimpleData')
+        .map(element=>{
+            const value=Array.from(element.getElementsByTagName('*')).find(child=>child.localName==='value');
+            return (value?value.textContent:element.textContent).trim();
+        })
+        .filter(Boolean);
+}
+
+// Cadangan: atribut yang disimpan sebagai tabel HTML di <description> (export ArcGIS/ArcMap, dll).
+function getKmlDescriptionFieldValues(placemark){
+    const description=Array.from(placemark.getElementsByTagName('*'))
+        .find(element=>element.localName==='description'&&element.parentNode===placemark);
+    if(!description)return [];
+    const html=(description.textContent||'').trim();
+    if(!html||html.indexOf('<')===-1)return [];
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    const values=[];
+    doc.querySelectorAll('tr').forEach(row=>{
+        if(row.querySelector('table'))return;
+        const cells=Array.from(row.children).filter(cell=>cell.tagName==='TD'||cell.tagName==='TH');
+        if(cells.length!==2)return;
+        const value=cells[1].textContent.trim();
+        if(value)values.push(value);
+    });
+    return values;
+}
+
+function getKmlFieldValues(placemark){
+    const extended=getKmlExtendedFieldValues(placemark);
+    if(extended.length)return extended;
+    return getKmlDescriptionFieldValues(placemark);
+}
+
+function calculatePolygonAreaHectares(layer){
+    const earthRadius=6371008.8;
+    const latLngs=layer.getLatLngs();
+    const collectRings=coordinates=>{
+        if(!Array.isArray(coordinates)||!coordinates.length)return [];
+        if(coordinates[0]&&Number.isFinite(coordinates[0].lat)&&Number.isFinite(coordinates[0].lng))return [coordinates];
+        return coordinates.flatMap(collectRings);
+    };
+    const rings=collectRings(latLngs);
+    let area=0;
+    rings.forEach((ring,index)=>{
+        if(ring.length<3)return;
+        let ringArea=0;
+        for(let i=0;i<ring.length;i++){
+            const current=ring[i];
+            const next=ring[(i+1)%ring.length];
+            const lat1=current.lat*Math.PI/180;
+            const lat2=next.lat*Math.PI/180;
+            const longitudeDelta=(next.lng-current.lng)*Math.PI/180;
+            ringArea+=longitudeDelta*(Math.sin(lat1)+Math.sin(lat2));
+        }
+        ringArea=Math.abs(ringArea*earthRadius*earthRadius/2);
+        area+=index===0?ringArea:-ringArea;
+    });
+    return Math.max(0,area)/10000;
+}
+
+function openPolygonInfoPopup(latlng,layer,mapData,styleKey,name,placemark){
+    const content=document.createElement('div');
+    content.className='polygon-info-popup';
+
+    const closeButton=document.createElement('button');
+    closeButton.type='button';
+    closeButton.className='polygon-info-close';
+    closeButton.setAttribute('aria-label','Tutup informasi poligon');
+    closeButton.textContent='×';
+
+    const filename=document.createElement('strong');
+    filename.className='polygon-info-filename';
+    filename.textContent=mapData.name||'File KML';
+
+    const details=document.createElement('div');
+    details.className='polygon-info-details';
+    const area=document.createElement('span');
+    area.className='polygon-info-area';
+    const areaValue=calculatePolygonAreaHectares(layer).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:6});
+    area.textContent='Luas: '+areaValue+' ha';
+
+    const fields=document.createElement('span');
+    fields.className='polygon-info-fields';
+    fields.textContent=getKmlFieldValues(placemark).join('_')||'Tidak ada field';
+
+    details.append(area,fields);
+    content.append(closeButton,filename,details);
+
+    const popup=L.popup({
+        className:'polygon-info-leaflet-popup',
+        closeButton:false,
+        closeOnClick:true,
+        autoClose:true
+    }).setLatLng(latlng).setContent(content);
+
+    closeButton.addEventListener('click',event=>{
+        event.stopPropagation();
+        map.closePopup(popup);
+    });
+    content.addEventListener('click',event=>{
+        if(event.target===closeButton)return;
+        L.DomEvent.stopPropagation(event);
+        map.closePopup(popup);
+        openPolygonStyleModal(layer,mapData,styleKey,name);
+    });
+    popup.openOn(map);
 }
 
 function openPolygonStyleModal(layer,mapData,styleKey,name){
