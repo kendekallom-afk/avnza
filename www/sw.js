@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const APP_CACHE_PREFIX = 'mmaps-app-';
 const APP_CACHE = APP_CACHE_PREFIX + CACHE_VERSION;
 const SHARE_CACHE = 'shared-files';
@@ -9,6 +9,7 @@ const APP_SHELL = [
   './style/style.css',
   './js/app.js'
 ];
+const APP_SHELL_URLS = new Set(APP_SHELL.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(APP_CACHE).then(cache => cache.addAll(APP_SHELL)));
@@ -58,5 +59,32 @@ self.addEventListener('fetch', event => {
   }
 
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+  const cacheKey = new URL(url.href);
+  cacheKey.search = '';
+  cacheKey.hash = '';
+  if (!APP_SHELL_URLS.has(cacheKey.href)) {
+    event.respondWith(fetch(req));
+    return;
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(APP_CACHE);
+    const cached = await cache.match(cacheKey);
+    const downlink = self.navigator.connection && self.navigator.connection.downlink;
+    if (Number.isFinite(downlink) && downlink < 1 && cached) return cached;
+    let response;
+    try {
+      response = await fetch(req);
+    } catch (err) {
+      if (cached) return cached;
+      throw err;
+    }
+    if (response.ok) {
+      try {
+        await cache.put(cacheKey, response.clone());
+      } catch (err) {
+        console.warn('Gagal memperbarui cache app shell:', err);
+      }
+    }
+    return response;
+  })());
 });

@@ -316,6 +316,39 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="polygon-style-modal" style="z-index:3200;" onclick="if(event.target===this)closePolygonStyleModal()">
+    <div class="modal-content" style="max-width:420px;max-height:90vh;overflow-y:auto;">
+        <div class="modal-header">
+            <span>🎨 Gaya Poligon: <span id="polygon-style-title"></span></span>
+            <button class="modal-close" onclick="closePolygonStyleModal()">&times;</button>
+        </div>
+        <div class="setting-group">
+            <label class="setting-label" for="polygon-fill-color">Warna isian</label>
+            <input id="polygon-fill-color" type="color" class="polygon-style-color">
+            <div class="polygon-style-opacity">
+                <label class="setting-label" for="polygon-fill-opacity">Opasitas isian <span id="polygon-fill-opacity-value">100%</span></label>
+                <input id="polygon-fill-opacity" type="range" min="0" max="100" step="1" oninput="updatePolygonOpacityLabel('fill')">
+            </div>
+            <label class="polygon-style-toggle"><input id="polygon-fill-transparent" type="checkbox" onchange="togglePolygonTransparency('fill')"> Isian transparan</label>
+        </div>
+        <div class="setting-group">
+            <label class="setting-label" for="polygon-outline-color">Warna outline</label>
+            <input id="polygon-outline-color" type="color" class="polygon-style-color">
+            <label class="setting-label" for="polygon-outline-width">Tebal outline (0.5-20 px)</label>
+            <input id="polygon-outline-width" class="polygon-style-number" type="number" min="0.5" max="20" step="0.5">
+            <div class="polygon-style-opacity">
+                <label class="setting-label" for="polygon-outline-opacity">Opasitas outline <span id="polygon-outline-opacity-value">100%</span></label>
+                <input id="polygon-outline-opacity" type="range" min="0" max="100" step="1" oninput="updatePolygonOpacityLabel('outline')">
+            </div>
+            <label class="polygon-style-toggle"><input id="polygon-outline-transparent" type="checkbox" onchange="togglePolygonTransparency('outline')"> Outline transparan</label>
+        </div>
+        <div class="polygon-style-actions">
+            <button type="button" class="add-btn" style="background:#9e9e9e;" onclick="closePolygonStyleModal()">Batal</button>
+            <button type="button" class="on-btn" onclick="savePolygonStyle()">Simpan</button>
+        </div>
+    </div>
+</div>
+
 <input type="file" id="folder-fallback-input" webkitdirectory directory multiple style="display:none" onchange="handleFallbackFolderSelect(event)">
 
 <!-- Library Scripts -->

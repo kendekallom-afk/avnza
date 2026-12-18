@@ -5,6 +5,7 @@
 // ===== GLOBAL VARIABLES =====
 let map, userLocationMarker=null, currentHeading=null, currentView='layers', waypointCount=1, latestCoords=null, activeMapId=null;
 let gdalReady=false, gdal=null, activeLayers={}, scannedKmzFiles=[], defaultDirHandle=null, mapCollection=[], webpOpacity=1;
+let polygonStyleTarget=null;
 
 let selectedNotebookId = null;
 let editingPointIndex = null;
@@ -1652,7 +1653,7 @@ function activateMap(mapId){
                     let kmlText='';
                     if(md.type==='kmz'){const zip=await JSZip.loadAsync(md.fileData);const kf=Object.keys(zip.files).find(f=>f.toLowerCase().endsWith('.kml'));if(kf)kmlText=await zip.files[kf].async('string');else{alert('Tidak ada KML di KMZ');return;}}
                     else kmlText=new TextDecoder().decode(md.fileData);
-                    const fg=parseKMLToLeaflet(kmlText);if(!fg.getLayers().length){alert('Tidak ada fitur valid.');return;}
+                    const fg=parseKMLToLeaflet(kmlText,md);if(!fg.getLayers().length){alert('Tidak ada fitur valid.');return;}
                     fg.addTo(map);
                     const b=fg.getBounds();
                     if(b && b.isValid()) fitMapToBoundsSafe(b, 18);
@@ -1767,7 +1768,7 @@ function zoomToActiveLayer(mapId){
 // ===== KML PARSING =====
 function kmlColorToLeaflet(kc){if(!kc||kc.trim().length!==8)return{color:'#3388ff',opacity:1};const h=kc.trim();const a=parseInt(h.substring(0,2),16)/255;return{color:'#'+h.substring(6,8)+h.substring(4,6)+h.substring(2,4),opacity:isNaN(a)?1:a};}
 
-function parseKMLToLeaflet(kmlText) {
+function parseKMLToLeaflet(kmlText, mapData) {
     const parser = new DOMParser();
     const xml = parser.parseFromString(kmlText, "text/xml");
     const lg = L.featureGroup();
@@ -1863,11 +1864,111 @@ function parseKMLToLeaflet(kmlText) {
                         if (!isNaN(lat) && !isNaN(lng)) ll.push([lat, lng]);
                     }
                 });
-                if (ll.length) L.polygon(ll, { stroke: false, color: 'transparent', weight: 0, fill: true, fillColor: fHex, fillOpacity: fOp }).bindPopup('<b>' + name + '</b>').addTo(lg);
+                if (ll.length) {
+                    const styleKey='placemark-'+i+'-polygon-'+j;
+                    const defaultStyle={
+                        stroke:as.hasOutline!==false,
+                        color:lHex,
+                        opacity:lOp,
+                        weight:as.weight||3,
+                        fill:true,
+                        fillColor:fHex,
+                        fillOpacity:as.hasFill===false?0:fOp
+                    };
+                    const customStyle=mapData?.polygonStyles?.[styleKey]||{};
+                    const polygon=L.polygon(ll,{...defaultStyle,...customStyle}).addTo(lg);
+                    polygon.on('click',event=>{
+                        if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
+                        openPolygonStyleModal(polygon,mapData,styleKey,name);
+                    });
+                }
             }
         }
     }
     return lg;
+}
+
+function openPolygonStyleModal(layer,mapData,styleKey,name){
+    polygonStyleTarget={layer,mapData,styleKey};
+    document.getElementById('polygon-style-title').textContent=name||'Poligon';
+    const options=layer.options;
+    document.getElementById('polygon-fill-color').value=toPolygonColorInput(options.fillColor);
+    document.getElementById('polygon-outline-color').value=toPolygonColorInput(options.color);
+    document.getElementById('polygon-outline-width').value=String(options.weight||3);
+    setPolygonOpacityControl('fill',options.fillOpacity,options.fill===false);
+    setPolygonOpacityControl('outline',options.opacity,options.stroke===false);
+    document.getElementById('polygon-style-modal').classList.add('active');
+}
+
+function toPolygonColorInput(value){
+    return /^#[0-9a-f]{6}$/i.test(String(value||''))?value:'#000000';
+}
+
+function setPolygonOpacityControl(kind,value,isTransparent){
+    const slider=document.getElementById('polygon-'+kind+'-opacity');
+    const transparency=document.getElementById('polygon-'+kind+'-transparent');
+    const opacity=Number(value);
+    slider.value=String(Math.round((Number.isFinite(opacity)?opacity:1)*100));
+    if(isTransparent&&Number(slider.value)===0)slider.value='100';
+    transparency.checked=!!isTransparent||Number(slider.value)===0;
+    slider.disabled=transparency.checked;
+    updatePolygonOpacityLabel(kind);
+}
+
+function updatePolygonOpacityLabel(kind){
+    const value=document.getElementById('polygon-'+kind+'-opacity').value;
+    document.getElementById('polygon-'+kind+'-opacity-value').textContent=value+'%';
+}
+
+function togglePolygonTransparency(kind){
+    const transparent=document.getElementById('polygon-'+kind+'-transparent');
+    const slider=document.getElementById('polygon-'+kind+'-opacity');
+    if(!transparent.checked&&Number(slider.value)===0)slider.value='100';
+    slider.disabled=transparent.checked;
+    updatePolygonOpacityLabel(kind);
+}
+
+function closePolygonStyleModal(){
+    document.getElementById('polygon-style-modal').classList.remove('active');
+    polygonStyleTarget=null;
+}
+
+async function savePolygonStyle(){
+    if(!polygonStyleTarget)return;
+    const target=polygonStyleTarget;
+    const weight=Number(document.getElementById('polygon-outline-width').value);
+    if(!Number.isFinite(weight)||weight<0.5||weight>20){
+        alert('Tebal outline harus antara 0.5 sampai 20.');
+        return;
+    }
+    const fillTransparent=document.getElementById('polygon-fill-transparent').checked;
+    const outlineTransparent=document.getElementById('polygon-outline-transparent').checked;
+    const style={
+        fill:true,
+        fillColor:document.getElementById('polygon-fill-color').value,
+        fillOpacity:fillTransparent?0:Number(document.getElementById('polygon-fill-opacity').value)/100,
+        stroke:!outlineTransparent,
+        color:document.getElementById('polygon-outline-color').value,
+        opacity:outlineTransparent?0:Number(document.getElementById('polygon-outline-opacity').value)/100,
+        weight
+    };
+    const updatedMap={
+        ...target.mapData,
+        polygonStyles:{
+            ...(target.mapData.polygonStyles||{}),
+            [target.styleKey]:style
+        }
+    };
+    try{
+        await saveMapToDB(updatedMap);
+        Object.assign(target.mapData,updatedMap);
+        target.layer.setStyle(style);
+        closePolygonStyleModal();
+        showNotification('✅ Gaya poligon disimpan',3000);
+    }catch(err){
+        console.error('Gagal menyimpan gaya poligon:',err);
+        alert('Gagal menyimpan gaya poligon: '+err.message);
+    }
 }
 
 // ===== POINTS VIEW =====
@@ -2643,5 +2744,9 @@ window.refreshGPS = refreshGPS;
 window.selectGeoCandidate = selectGeoCandidate;
 window.cancelGeoSelection = cancelGeoSelection;
 window.activateKMZFile = activateKMZFile;
+window.closePolygonStyleModal = closePolygonStyleModal;
+window.savePolygonStyle = savePolygonStyle;
+window.updatePolygonOpacityLabel = updatePolygonOpacityLabel;
+window.togglePolygonTransparency = togglePolygonTransparency;
 
 // ===== END OF app.js =====

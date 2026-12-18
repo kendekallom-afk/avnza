@@ -354,6 +354,13 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: ro
 .setting-group { display: flex; flex-direction: column; gap: 6px; }
 .setting-label { font-size: 13px; color: #555; font-weight: 500; }
 .setting-value-box { background: #fff; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; color: #333; display: flex; justify-content: space-between; align-items: center; }
+.polygon-style-color { width: 58px; height: 38px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+.polygon-style-number { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+.polygon-style-opacity { display: flex; flex-direction: column; gap: 4px; }
+.polygon-style-opacity input[type="range"] { width: 100%; accent-color: #5d839e; }
+.polygon-style-toggle { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; }
+.polygon-style-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.polygon-style-actions button { min-width: 90px; }
 
 /* ===== MAP CONTROLS ===== */
 .opacity-control { position: absolute; bottom: 15px; right: 12px; z-index: 1000; background-color: rgba(0,0,0,0.75); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; user-select: none; }
