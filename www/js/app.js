@@ -9,7 +9,6 @@ let polygonStyleTarget=null;
 
 let selectedNotebookId = null;
 let editingPointIndex = null;
-let pePhotoObjectUrl = null;
 let modalBackStatePushed = false;
 let pointThumbUrls = [];
 let accumulatedHeading = 0;
@@ -421,10 +420,10 @@ function startGPS() {
         function(pos) {
             const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy);
             latestCoords = { lat: lat, lng: lng };
+            window._lastPos = pos;
             updateCrosshairDistance();
             updateUserMarker(lat, lng);
-            if (latEl) latEl.innerText = lat.toFixed(6);
-            if (lngEl) lngEl.innerText = lng.toFixed(6);
+            showCoords(lat, lng);
             if (accuracyEl) accuracyEl.textContent = '± ' + acc + ' m';
             if (statusEl) {
                 if (acc <= 10) { statusEl.textContent = 'Sinyal Kuat'; statusEl.className = 'value status-strong'; }
@@ -1196,7 +1195,7 @@ function createPointsLayer(md) {
         const [lng, lat] = ft.geometry.coordinates;
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         const name = ft.properties?.name || 'Titik ' + (index + 1);
-        const marker = L.marker([lat, lng], { icon: iconToUse })
+        const marker = L.marker([lat, lng], { icon: POINT_TYPES[ft.properties?.pointType] ? pointTypeIcon(ft.properties.pointType) : iconToUse })
             .bindPopup('<div style="cursor:pointer;text-align:center;padding:4px 10px;" onclick="selectedNotebookId=\'' + md.id + '\';openPointEdit(' + index + ')"><b>' + name + '</b></div>', { closeButton: true });
         pointsLayer.addLayer(marker);
     });
@@ -1276,17 +1275,20 @@ function openPointEdit(i){
     const ts=f.properties?.timestamp?new Date(f.properties.timestamp):null;
     document.getElementById('pe-time').textContent=ts?formatTanggal(ts):'-';
     const co=f.geometry.coordinates;
-    document.getElementById('pe-coord').textContent=co[1].toFixed(5)+', '+co[0].toFixed(5);
+    document.getElementById('pe-coord').textContent=formatCoord(co[1],co[0]).join(', ');
     document.getElementById('point-edit-modal').classList.add('active');
     if(!modalBackStatePushed){history.pushState({modal:'point-edit'},'');modalBackStatePushed=true;}
     map.closePopup();
+    pePointType=f.properties?.pointType||'';
+    renderPointTypePicker();
+    document.getElementById('pe-photo-grid').innerHTML='';
     refreshPhotoPreview();
 }
 
 function closePointEdit(fromBackButton){
     document.getElementById('point-edit-modal').classList.remove('active');
     editingPointIndex=null;
-    if(pePhotoObjectUrl){URL.revokeObjectURL(pePhotoObjectUrl);pePhotoObjectUrl=null;}
+    pePhotoRender++;clearPhotoUrls();
     if(!fromBackButton&&modalBackStatePushed){modalBackStatePushed=false;history.back();}
 }
 
@@ -1318,7 +1320,7 @@ async function saveCoordEdit(){
     }
     f.geometry.coordinates=[lng,lat];
     await saveMapToDB(am);
-    document.getElementById('pe-coord').textContent=lat.toFixed(5)+', '+lng.toFixed(5);
+    document.getElementById('pe-coord').textContent=formatCoord(lat,lng).join(', ');
     closeCoordEditPopup();
     renderPointsView();renderLibraryContent();refreshActivePointsLayer();
     map.flyTo([lat,lng],map.getZoom());
@@ -1331,10 +1333,55 @@ async function savePointEdit(){
     f.properties=f.properties||{};
     f.properties.name=document.getElementById('pe-name').value.trim()||f.properties.name||('Titik '+(editingPointIndex+1));
     f.properties.note=document.getElementById('pe-note').value;
+    if(pePointType)f.properties.pointType=pePointType;
     await saveMapToDB(am);
     closePointEdit();
     renderPointsView();renderLibraryContent();refreshActivePointsLayer();
     showNotification('✅ Perubahan disimpan');
+}
+
+// ===== JENIS TITIK =====
+const POINT_TYPES={
+    umum:{label:'Umum',emoji:'📍',color:'#546e7a'},
+    patok:{label:'Patok',emoji:'🚩',color:'#e53935'},
+    pohon:{label:'Pohon',emoji:'🌳',color:'#2e7d32'},
+    bangunan:{label:'Bangunan',emoji:'🏠',color:'#6d4c41'},
+    jalan:{label:'Jalan',emoji:'🚧',color:'#f9a825'},
+    air:{label:'Air',emoji:'💧',color:'#1e88e5'},
+    bahaya:{label:'Bahaya',emoji:'⚠️',color:'#ef6c00'},
+    penting:{label:'Penting',emoji:'⭐',color:'#8e24aa'}
+};
+let pePointType='';
+// Ikon tanpa lingkaran: emoji, atau pin bawaan ('pin') yang warnanya bisa diubah
+function pointGlyph(t,size){
+    if(t.emoji==='pin')return '<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" style="vertical-align:middle;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.45));"><path d="M12 2C8 2 5 5 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-4-3-7-7-7z" fill="'+t.color+'" stroke="#ffffff" stroke-width="1"/><circle cx="12" cy="9" r="2.3" fill="#ffffff"/></svg>';
+    return String(t.emoji).replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';');
+}
+function pointTypeIcon(type){
+    const t=POINT_TYPES[type],bottom=t.emoji==='pin'||t.emoji==='📍';
+    return L.divIcon({className:'',html:'<div class="point-marker">'+pointGlyph(t,32)+'</div>',iconSize:[32,32],iconAnchor:[16,bottom?30:16],popupAnchor:[0,bottom?-28:-16]});
+}
+function renderPointTypePicker(){
+    document.getElementById('pe-type-picker').innerHTML=Object.entries(POINT_TYPES).map(([k,t])=>
+        '<button type="button" class="point-type-chip'+(k===pePointType?' selected':'')+'" style="--chip:'+t.color+'" onclick="selectPointType(\''+k+'\')">'+pointGlyph(t,18)+' '+t.label+'</button>').join('');
+}
+function selectPointType(type){pePointType=type;renderPointTypePicker();}
+
+// Data lama hanya punya photoId (satu foto); data baru memakai photoIds.
+function getPhotoIds(f){
+    const p=f?.properties||{};
+    if(Array.isArray(p.photoIds))return p.photoIds;
+    return p.photoId?[p.photoId]:[];
+}
+function setPhotoIds(f,ids){
+    f.properties=f.properties||{};
+    delete f.properties.photoId;
+    if(ids.length)f.properties.photoIds=ids;else delete f.properties.photoIds;
+}
+async function deletePointPhotos(f){for(const id of getPhotoIds(f))await deletePhotoQuiet(id);}
+function getEditingFeature(){
+    const am=getActiveMap();
+    return (am&&editingPointIndex!==null)?am.geojson?.features[editingPointIndex]:null;
 }
 
 // ===== PHOTO MANAGEMENT =====
@@ -1353,32 +1400,29 @@ async function triggerPhotoGallery(){
     await ensureFolderPermissionOnTap();
     document.getElementById('photo-gallery-input').click();
 }
+let pePhotoUrls=[];
+let pePhotoRender=0;
+function clearPhotoUrls(){pePhotoUrls.forEach(u=>URL.revokeObjectURL(u));pePhotoUrls=[];}
 async function refreshPhotoPreview(){
-    const img=document.getElementById('pe-photo-preview');
-    const delBtn=document.getElementById('pe-photo-delete-btn');
-    if(pePhotoObjectUrl){URL.revokeObjectURL(pePhotoObjectUrl);pePhotoObjectUrl=null;}
-    const am=getActiveMap();
-    const f=(am&&editingPointIndex!==null)?am.geojson?.features[editingPointIndex]:null;
-    const photoId=f?.properties?.photoId;
-    if(photoId){
-        const result=await getPhotoBlobUrl(photoId);
-        if(result==='NEED_PERMISSION'){
-            img.style.display='none';
-            delBtn.style.display='block';
-            showNotification('🔒 Tap tombol Kamera/Galeri sekali untuk izinkan akses folder lagi',4000);
-            return;
-        }
-        if(result){
-            pePhotoObjectUrl=result;
-            img.src=result;
-            img.style.display='block';
-            delBtn.style.display='block';
-            return;
-        }
-    }
-    img.style.display='none';
-    img.removeAttribute('src');
-    delBtn.style.display='none';
+    const render=++pePhotoRender;
+    const grid=document.getElementById('pe-photo-grid');
+    const ids=getPhotoIds(getEditingFeature());
+    const results=await Promise.all(ids.map(id=>getPhotoBlobUrl(id)));
+    const urls=results.filter(r=>r&&r!=='NEED_PERMISSION');
+    if(render!==pePhotoRender){urls.forEach(u=>URL.revokeObjectURL(u));return;}
+    clearPhotoUrls();pePhotoUrls=urls;
+    grid.innerHTML='';
+    results.forEach((url,i)=>{
+        const cell=document.createElement('div');cell.className='pe-photo-cell';
+        const ok=url&&url!=='NEED_PERMISSION';
+        const view=document.createElement(ok?'img':'div');
+        if(ok)view.src=url;else{view.className='pe-photo-missing';view.textContent=url?'🔒':'⚠️';}
+        view.onclick=()=>openPhotoLightbox(ids,i);
+        const del=document.createElement('button');del.type='button';del.textContent='✕';del.title='Hapus foto';
+        del.onclick=()=>removePointPhoto(ids[i]);
+        cell.append(view,del);grid.appendChild(cell);
+    });
+    document.getElementById('pe-photo-count').textContent=ids.length;
 }
 
 function compressImage(file, maxSize = 1280, quality = 0.75) {
@@ -1434,60 +1478,54 @@ async function savePhotoToAndroidGallery(blob, fileName) {
 }
 
 async function handlePhotoSelected(event){
-    const file = event.target.files[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = '';
-    if (!file) return;
-    if (editingPointIndex === null) return;
+    if (!files.length) return;
+    // Pegang titiknya sejak awal, agar foto tetap masuk walau modal ditutup saat menyimpan.
     const am = getActiveMap();
-    if (!am) return;
-    const f = am.geojson?.features[editingPointIndex];
-    if (!f) return;
+    const f = getEditingFeature();
+    if (!am || !f) return;
+    let saved = 0;
     try {
-        showNotification('⏳ Mengompres & menyimpan foto...', 2500);
-        const compressedBlob = await compressImage(file, 1280, 0.75);
-        const oldId = f.properties?.photoId;
-        const newId = 'photo_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
-        await savePhotoToAndroidGallery(compressedBlob, 'mMaps_' + Date.now() + '.jpg');
-        const mode = await getPhotoStorageMode();
-        const folderHandle = (mode === 'folder') ? await getPhotoFolderHandle() : null;
-        const canUseFolder = folderHandle && await hasFolderPermission(folderHandle);
-        if (canUseFolder) {
-            const filename = newId + '.jpg';
-            await savePhotoToFolder(folderHandle, compressedBlob, filename);
-            f.properties = f.properties || {};
-            f.properties.photoId = 'folder:' + filename;
-        } else {
-            await savePhotoToDB({ id: newId, blob: compressedBlob, created: new Date().toISOString(), originalName: file.name || '', size: compressedBlob.size });
-            f.properties = f.properties || {};
-            f.properties.photoId = newId;
+        for (const file of files) {
+            showNotification('⏳ Menyimpan foto ' + (saved + 1) + '/' + files.length + '...', 0);
+            const blob = await compressImage(file, 1280, 0.75);
+            const newId = 'photo_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+            await savePhotoToAndroidGallery(blob, 'mMaps_' + Date.now() + '.jpg');
+            const mode = await getPhotoStorageMode();
+            const folderHandle = (mode === 'folder') ? await getPhotoFolderHandle() : null;
+            let id = newId;
+            if (folderHandle && await hasFolderPermission(folderHandle)) {
+                await savePhotoToFolder(folderHandle, blob, newId + '.jpg');
+                id = 'folder:' + newId + '.jpg';
+            } else {
+                await savePhotoToDB({ id: newId, blob: blob, created: new Date().toISOString(), originalName: file.name || '', size: blob.size });
+            }
+            setPhotoIds(f, getPhotoIds(f).concat(id));
+            await saveMapToDB(am);
+            saved++;
         }
-        await saveMapToDB(am);
-        if (oldId && !oldId.startsWith('folder:')) { await deletePhotoFromDB(oldId).catch(() => {}); }
-        await refreshPhotoPreview();
-        renderPointsView();
-        const sizeKB = Math.round(compressedBlob.size / 1024);
-        showNotification('✅ Foto tersimpan (' + sizeKB + ' KB)');
+        showNotification('✅ ' + saved + ' foto tersimpan');
     } catch (err) {
         console.error(err);
+        showNotification('⚠️ ' + saved + ' dari ' + files.length + ' foto tersimpan', 4000);
         alert('Gagal menyimpan foto: ' + err.message);
     }
+    await refreshPhotoPreview();
+    renderPointsView();
 }
 
-async function removePointPhoto(){
-    if(editingPointIndex===null)return;
-    if(!confirm('Hapus foto ini?'))return;
-    const am=getActiveMap();if(!am)return;
-    const f=am.geojson?.features[editingPointIndex];if(!f)return;
-    const oldId=f.properties?.photoId;
+async function removePointPhoto(id){
+    const am=getActiveMap();const f=getEditingFeature();
+    if(!am||!f||!confirm('Hapus foto ini?'))return;
     try{
-        if(oldId&&oldId.startsWith('folder:')){
-            const filename=oldId.substring(7);
+        if(id.startsWith('folder:')){
             const folderHandle=await getPhotoFolderHandle();
             if(folderHandle&&await hasFolderPermission(folderHandle)){
-                await folderHandle.removeEntry(filename).catch(()=>{});
+                await folderHandle.removeEntry(id.substring(7)).catch(()=>{});
             }
-        }else if(oldId){ await deletePhotoFromDB(oldId).catch(()=>{}); }
-        delete f.properties.photoId;
+        }else{ await deletePhotoFromDB(id).catch(()=>{}); }
+        setPhotoIds(f,getPhotoIds(f).filter(x=>x!==id));
         await saveMapToDB(am);
         await refreshPhotoPreview();
         renderPointsView();
@@ -1723,7 +1761,7 @@ async function deleteMap(mapId){
     if(!confirm('Hapus "'+md.name+'"?'))return;
     try{
         if(activeLayers[mapId]){const l=activeLayers[mapId].layer;map.removeLayer(l);const pl=activeLayers[mapId].pointsLayer;if(pl)map.removeLayer(pl);if(l&&l._webpObjectUrl)URL.revokeObjectURL(l._webpObjectUrl);delete activeLayers[mapId];}
-        if(md.geojson?.features)for(const ft of md.geojson.features)await deletePhotoQuiet(ft.properties?.photoId);
+        if(md.geojson?.features)for(const ft of md.geojson.features)await deletePointPhotos(ft);
         await deleteMapFromDB(mapId);mapCollection=mapCollection.filter(m=>m.id!==mapId);
         if(activeMapId===mapId)activeMapId=null;
         updateActiveLayersUI();renderLibraryContent();renderPointsView();
@@ -2121,9 +2159,10 @@ function renderPointsView(){
         const co=ft.geometry.coordinates;
         const nm=ft.properties?.name||'Titik '+(i+1);
         const nt=ft.properties?.note||'';
-        const pid=ft.properties?.photoId;
-        const thumb=pid?'<img class="point-thumb" data-photo-id="'+pid+'" alt="foto" style="cursor:pointer;" onclick="openPhotoLightbox(\''+pid+'\')">':'<div class="point-thumb point-thumb-empty">📍</div>';
-        h+='<div class="point-item">'+thumb+'<div class="point-info"><span class="point-name">'+nm+'</span><span class="point-coords">'+co[1].toFixed(6)+', '+co[0].toFixed(6)+(nt?' • '+nt:'')+'</span></div><div class="point-actions"><button onclick="openPointEdit('+i+')" title="Edit / Foto">✏️</button><button onclick="flyToPoint('+i+')" title="Lokasi">📍</button><button onclick="movePoint('+i+')" title="Pindah ke peta lain">📤</button><button class="btn-delete-point" onclick="deletePoint('+i+')" title="Hapus">✕</button></div></div>';
+        const ids=getPhotoIds(ft);
+        const type=POINT_TYPES[ft.properties?.pointType];
+        const thumb=ids.length?'<div class="point-thumb-wrap" onclick="openPhotoLightbox(getPhotoIds(getActiveMap().geojson.features['+i+']))"><img class="point-thumb" data-photo-id="'+ids[0]+'" alt="foto">'+(ids.length>1?'<span>'+ids.length+'</span>':'')+'</div>':'<div class="point-thumb point-thumb-empty">'+(type?pointGlyph(type,28):'📍')+'</div>';
+        h+='<div class="point-item">'+thumb+'<div class="point-info"><span class="point-name">'+(type&&type.emoji!=='pin'?type.emoji+' ':'')+nm+'</span><span class="point-coords">'+formatCoord(co[1],co[0]).join(', ')+(nt?' • '+nt:'')+'</span></div><div class="point-actions"><button onclick="openPointEdit('+i+')" title="Edit / Foto">✏️</button><button onclick="flyToPoint('+i+')" title="Lokasi">📍</button><button onclick="movePoint('+i+')" title="Pindah ke peta lain">📤</button><button class="btn-delete-point" onclick="deletePoint('+i+')" title="Hapus">✕</button></div></div>';
     });
     c.innerHTML=h;
     loadPointThumbnails();
@@ -2188,9 +2227,9 @@ function flyToPoint(i) {
 async function deletePoint(i){
     const am=getActiveMap();if(!am)return false;
     if(!confirm('Hapus titik ini?'))return false;
-    const photoId=am.geojson.features[i]?.properties?.photoId;
+    const removed=am.geojson.features[i];
     am.geojson.features.splice(i,1);
-    await saveMapToDB(am);await deletePhotoQuiet(photoId);
+    await saveMapToDB(am);await deletePointPhotos(removed);
     renderPointsView();renderLibraryContent();refreshActivePointsLayer();
     showNotification('🗑️ Titik dihapus');return true;
 }
@@ -2200,7 +2239,7 @@ async function clearAllPoints(){
     const c=am.geojson?.features?.length||0;
     if(!c){alert('Tidak ada titik.');return;}
     if(!confirm('Hapus semua '+c+' titik?'))return;
-    for(const ft of am.geojson.features){await deletePhotoQuiet(ft.properties?.photoId);}
+    for(const ft of am.geojson.features){await deletePointPhotos(ft);}
     am.geojson.features=[];
     await saveMapToDB(am);
     renderPointsView();renderLibraryContent();refreshActivePointsLayer();
@@ -2213,9 +2252,9 @@ function exportPoints(format){
     if(!f.length){alert('Tidak ada titik.');return;}
     let content='',filename=am.name.replace(/\.[^/.]+$/,'')+'_points',mimeType='';
     switch(format){
-        case'txt':content='Name\tLat\tLng\tNote\n'+f.map(x=>x.properties.name+'\t'+x.geometry.coordinates[1].toFixed(6)+'\t'+x.geometry.coordinates[0].toFixed(6)+'\t'+(x.properties.note||'')).join('\n');filename+='.txt';mimeType='text/plain';break;
-        case'csv':content='Name,Lat,Lng,Note\n'+f.map(x=>'"'+x.properties.name+'",'+x.geometry.coordinates[1].toFixed(6)+','+x.geometry.coordinates[0].toFixed(6)+',"'+(x.properties.note||'')+'"').join('\n');filename+='.csv';mimeType='text/csv';break;
-        case'kml':content='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>'+am.name+'</name>\n';f.forEach(x=>{content+='<Placemark>\n<name>'+x.properties.name+'</name>\n';if(x.properties.note)content+='<description>'+x.properties.note+'</description>\n';content+='<Point>\n<coordinates>'+x.geometry.coordinates[0]+','+x.geometry.coordinates[1]+'</coordinates>\n</Point>\n</Placemark>\n';});content+='</Document>\n</kml>';filename+='.kml';mimeType='application/vnd.google-earth.kml+xml';break;
+        case'txt':content='Name\tLat\tLng\tNote\tJenis\n'+f.map(x=>x.properties.name+'\t'+x.geometry.coordinates[1].toFixed(6)+'\t'+x.geometry.coordinates[0].toFixed(6)+'\t'+(x.properties.note||'')+'\t'+(POINT_TYPES[x.properties.pointType]?.label||'')).join('\n');filename+='.txt';mimeType='text/plain';break;
+        case'csv':content='Name,Lat,Lng,Note,Jenis\n'+f.map(x=>'"'+x.properties.name+'",'+x.geometry.coordinates[1].toFixed(6)+','+x.geometry.coordinates[0].toFixed(6)+',"'+(x.properties.note||'')+'","'+(POINT_TYPES[x.properties.pointType]?.label||'')+'"').join('\n');filename+='.csv';mimeType='text/csv';break;
+        case'kml':content='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>'+am.name+'</name>\n';f.forEach(x=>{content+='<Placemark>\n<name>'+x.properties.name+'</name>\n';if(x.properties.note)content+='<description>'+x.properties.note+'</description>\n';if(POINT_TYPES[x.properties.pointType])content+='<ExtendedData><Data name="Jenis"><value>'+POINT_TYPES[x.properties.pointType].label+'</value></Data></ExtendedData>\n';content+='<Point>\n<coordinates>'+x.geometry.coordinates[0]+','+x.geometry.coordinates[1]+'</coordinates>\n</Point>\n</Placemark>\n';});content+='</Document>\n</kml>';filename+='.kml';mimeType='application/vnd.google-earth.kml+xml';break;
         default:return;
     }
     const blob=new Blob([content],{type:mimeType+';charset=utf-8'});
@@ -2496,9 +2535,12 @@ async function getPhotoBlobUrl(photoId){
 
 let lightboxObjectUrl=null;
 
-async function openPhotoLightbox(photoId){
-    if(!photoId)return;
-    const result=await getPhotoBlobUrl(photoId);
+let lightboxIds=[],lightboxIndex=0;
+async function openPhotoLightbox(ids,index=0){
+    if(!ids||!ids.length)return;
+    const i=(index+ids.length)%ids.length;
+    const result=await getPhotoBlobUrl(ids[i]);
+    lightboxIds=ids;lightboxIndex=i;
     if(result==='NEED_PERMISSION'){
         showNotification('🔒 Tap tombol Kamera/Galeri sekali untuk izinkan akses folder lagi',4000);
         return;
@@ -2507,20 +2549,18 @@ async function openPhotoLightbox(photoId){
         showNotification('⚠️ Foto tidak ditemukan');
         return;
     }
+    if(lightboxObjectUrl)URL.revokeObjectURL(lightboxObjectUrl);
     lightboxObjectUrl=result;
     document.getElementById('photo-lightbox-img').src=result;
+    document.getElementById('photo-lightbox-count').textContent=(i+1)+' / '+ids.length;
+    document.querySelectorAll('.lightbox-nav').forEach(b=>b.style.display=ids.length>1?'block':'none');
     document.getElementById('photo-lightbox').classList.add('active');
 }
+function stepPhotoLightbox(event,step){event.stopPropagation();openPhotoLightbox(lightboxIds,lightboxIndex+step);}
 
 function closePhotoLightbox(){
     document.getElementById('photo-lightbox').classList.remove('active');
     if(lightboxObjectUrl){URL.revokeObjectURL(lightboxObjectUrl);lightboxObjectUrl=null;}
-}
-
-function openPhotoLightboxForCurrentPoint(){
-    const am=getActiveMap();
-    const f=(am&&editingPointIndex!==null)?am.geojson?.features[editingPointIndex]:null;
-    openPhotoLightbox(f?.properties?.photoId);
 }
 
 async function verifyFolderPermission(handle){
@@ -2857,7 +2897,8 @@ window.triggerPhotoGallery = triggerPhotoGallery;
 window.removePointPhoto = removePointPhoto;
 window.handlePhotoSelected = handlePhotoSelected;
 window.openPhotoLightbox = openPhotoLightbox;
-window.openPhotoLightboxForCurrentPoint = openPhotoLightboxForCurrentPoint;
+window.stepPhotoLightbox = stepPhotoLightbox;
+window.selectPointType = selectPointType;
 window.closePhotoLightbox = closePhotoLightbox;
 window.deletePoint = deletePoint;
 window.movePoint = movePoint;

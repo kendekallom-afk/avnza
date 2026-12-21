@@ -173,6 +173,8 @@
             <button onclick="exportPoints('txt')"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-file-text"></use></svg> TXT</button>
             <button onclick="exportPoints('csv')"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-file-text"></use></svg> CSV</button>
             <button onclick="exportPoints('kml')"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-file-code"></use></svg> KML</button>
+            <button onclick="exportPackage('kmz')">KMZ + Foto</button>
+            <button onclick="exportPackage('shp')">SHP (zip)</button>
             <button class="danger" onclick="clearAllPoints()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-trash"></use></svg> Hapus Semua</button>
         </div>
     </div>
@@ -209,6 +211,7 @@
                 <button class="action-btn" onclick="selectPhotoFolder()">Pilih Folder</button>
             </div>
         </div>
+        <div class="setting-group" id="extra-settings"></div>
         <div class="setting-group" style="border-top:1px solid #ddd; padding-top:12px; margin-top:4px;">
             <span class="setting-label">Pembaruan Aplikasi (OTA):</span>
             <div class="setting-value-box" style="justify-content:space-between; align-items:center;">
@@ -271,26 +274,33 @@
             </div>
         </div>
         <div class="setting-group">
-            <span class="setting-label">Foto:</span>
-            <div style="display:flex;align-items:center;gap:10px;">
-                <img id="pe-photo-preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #ccc;background:#eee;flex-shrink:0;cursor:pointer;" onclick="openPhotoLightboxForCurrentPoint()">
-                <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
-                    <div style="display:flex;gap:6px;">
-                        <button type="button" class="add-btn" style="flex:1;" onclick="triggerPhotoCapture()">📷 Kamera</button>
-                        <button type="button" class="add-btn" style="flex:1;" onclick="triggerPhotoGallery()">🖼️ Galeri</button>
-                    </div>
-                    <button type="button" class="remove-btn" id="pe-photo-delete-btn" style="display:none;" onclick="removePointPhoto()">🗑️ Hapus Foto</button>
-                </div>
+            <span class="setting-label">Jenis Titik:</span>
+            <div id="pe-type-picker" class="point-type-picker"></div>
+        </div>
+        <div class="setting-group">
+            <span class="setting-label">Foto (<span id="pe-photo-count">0</span>):</span>
+            <div id="pe-photo-grid" class="pe-photo-grid"></div>
+            <div style="display:flex;gap:6px;">
+                <button type="button" class="add-btn" style="flex:1;" onclick="triggerPhotoCapture()">📷 Kamera</button>
+                <button type="button" class="add-btn" style="flex:1;" onclick="triggerPhotoGallery()">🖼️ Galeri</button>
             </div>
         </div>
     </div>
 </div>
 
 <input type="file" id="photo-camera-input" accept="image/*" capture="environment" style="display:none" onchange="handlePhotoSelected(event)">
-<input type="file" id="photo-gallery-input" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)">
+<input type="file" id="photo-gallery-input" accept="image/*" multiple style="display:none" onchange="handlePhotoSelected(event)">
 
 <div class="modal-overlay" id="photo-lightbox" onclick="closePhotoLightbox()">
     <img id="photo-lightbox-img" style="max-width:92%;max-height:88vh;object-fit:contain;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+    <button type="button" class="lightbox-nav" style="left:8px;" onclick="stepPhotoLightbox(event,-1)">‹</button>
+    <button type="button" class="lightbox-nav" style="right:8px;" onclick="stepPhotoLightbox(event,1)">›</button>
+    <div id="photo-lightbox-count"></div>
+    <div class="lb-actions" onclick="event.stopPropagation()">
+        <button type="button" id="lb-tag" onclick="togglePhotoTag()">🏷️ Tag</button>
+        <button type="button" onclick="downloadPhoto()">⬇️ Unduh</button>
+        <button type="button" onclick="sharePhoto()">📤 Bagikan</button>
+    </div>
 </div>
 
 <div class="modal-overlay" id="coord-edit-modal" style="z-index:3100;">
@@ -367,12 +377,25 @@
 
 <!-- Main App Script -->
 <script src="js/app.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/geopdf.js"></script>
+<script src="js/kml.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/coords.js"></script>
 <script>
 if ('serviceWorker' in navigator &&
     !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js').catch(function (e) {
       console.warn('SW gagal didaftarkan:', e);
+    });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data.type === 'OFFLINE_READY') showNotification('✅ Siap dipakai offline', 4000);
+      if (e.data.type === 'OFFLINE_FAILED') showNotification('⚠️ Data offline belum lengkap, buka lagi saat sinyal bagus', 6000);
+    });
+    navigator.serviceWorker.ready.then(function (reg) {
+      reg.active.postMessage({ type: 'CACHE_HEAVY' });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     });
   });
 }
