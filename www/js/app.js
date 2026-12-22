@@ -289,6 +289,7 @@ function centerToGPS() {
 }
 
 function startTrackingMode() {
+    // Legacy: hanya ikuti kamera ke GPS (bukan rekam jejak)
     if (isTracking) return;
     isTracking = true;
     trackIntervalId = setInterval(function() {
@@ -299,6 +300,295 @@ function stopTrackingMode() {
     isTracking = false;
     if (trackIntervalId) { clearInterval(trackIntervalId); trackIntervalId = null; }
 }
+
+// ===== GPS TRACK RECORDING (hemat daya) =====
+const TRACK_MIN_INTERVAL_MS = 4000;
+const TRACK_MIN_DISTANCE_M  = 8;
+const TRACK_MAX_ACCURACY_M  = 50;
+const TRACK_UI_TICK_MS      = 1000;
+
+let trackRecording = false;
+let trackPaused = false;
+let trackPoints = [];
+let trackPolyline = null;
+let trackWatchId = null;
+let trackUiTimer = null;
+let trackStartedAt = 0;
+let trackPausedAccum = 0;
+let trackPauseStarted = 0;
+let trackLastAccept = 0;
+let trackDistM = 0;
+
+function trackFormatDur(ms) {
+    const s = Math.floor(ms / 1000);
+    const m = Math.floor(s / 60);
+    const h = Math.floor(m / 60);
+    const mm = String(m % 60).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return h > 0 ? (h + ':' + mm + ':' + ss) : (mm + ':' + ss);
+}
+
+function trackElapsedMs() {
+    if (!trackStartedAt) return 0;
+    let end = Date.now();
+    let paused = trackPausedAccum;
+    if (trackPaused && trackPauseStarted) paused += (end - trackPauseStarted);
+    return Math.max(0, end - trackStartedAt - paused);
+}
+
+function updateTrackUI() {
+    const box = document.getElementById('track-box');
+    if (!box || box.style.display === 'none') return;
+    const distEl = document.getElementById('track-dist');
+    const timeEl = document.getElementById('track-time');
+    const ptsEl = document.getElementById('track-pts');
+    const label = document.getElementById('track-status-label');
+    const dot = document.getElementById('track-status-dot');
+    const pauseBtn = document.getElementById('track-pause-btn');
+    const menu = document.getElementById('menu-record-track');
+    if (distEl) distEl.textContent = typeof formatDist === 'function' ? formatDist(trackDistM) : (Math.round(trackDistM) + ' m');
+    if (timeEl) timeEl.textContent = trackFormatDur(trackElapsedMs());
+    if (ptsEl) ptsEl.textContent = trackPoints.length + ' pts';
+    if (label) label.textContent = trackPaused ? 'Dijeda' : 'Merekam';
+    if (dot) dot.style.background = trackPaused ? '#fbbf24' : '#ef4444';
+    if (pauseBtn) pauseBtn.textContent = trackPaused ? 'Lanjut' : 'Pause';
+    if (menu) menu.textContent = trackRecording ? '● Recording…' : 'Record GPS Tracks';
+}
+
+function ensureTrackPolyline() {
+    if (trackPolyline || !map) return;
+    trackPolyline = L.polyline([], {
+        color: '#ef4444',
+        weight: 4,
+        opacity: 0.9,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false
+    }).addTo(map);
+}
+
+function redrawTrackLine() {
+    if (!trackPolyline) return;
+    trackPolyline.setLatLngs(trackPoints.map(function(p) { return [p.lat, p.lng]; }));
+}
+
+function acceptTrackPoint(lat, lng, acc, t) {
+    const now = t || Date.now();
+    if (acc != null && acc > TRACK_MAX_ACCURACY_M) return false;
+    if (trackLastAccept && (now - trackLastAccept) < TRACK_MIN_INTERVAL_MS) return false;
+
+    if (trackPoints.length) {
+        const last = trackPoints[trackPoints.length - 1];
+        const d = map ? map.distance([last.lat, last.lng], [lat, lng]) : 0;
+        if (d < TRACK_MIN_DISTANCE_M) return false;
+        trackDistM += d;
+    }
+
+    trackPoints.push({ lat: lat, lng: lng, t: now, acc: acc });
+    trackLastAccept = now;
+
+    if (!document.hidden) {
+        ensureTrackPolyline();
+        redrawTrackLine();
+        updateTrackUI();
+    }
+    return true;
+}
+
+function onTrackPosition(pos) {
+    if (!trackRecording || trackPaused) return;
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const acc = pos.coords.accuracy;
+    acceptTrackPoint(lat, lng, acc, pos.timestamp || Date.now());
+}
+
+function startTrackWatch() {
+    if (trackWatchId != null) return;
+    if (!navigator.geolocation) {
+        showNotification('⚠️ GPS tidak didukung di perangkat ini');
+        return;
+    }
+    trackWatchId = navigator.geolocation.watchPosition(
+        onTrackPosition,
+        function (err) {
+            console.warn('[Track] GPS error', err.code, err.message);
+            if (err.code === 1) showNotification('⚠️ Izin lokasi ditolak');
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 20000
+        }
+    );
+}
+
+function stopTrackWatch() {
+    if (trackWatchId != null) {
+        navigator.geolocation.clearWatch(trackWatchId);
+        trackWatchId = null;
+    }
+}
+
+function startTrackUiTimer() {
+    if (trackUiTimer) return;
+    trackUiTimer = setInterval(function () {
+        if (!trackRecording) return;
+        if (!document.hidden) updateTrackUI();
+    }, TRACK_UI_TICK_MS);
+}
+
+function stopTrackUiTimer() {
+    if (trackUiTimer) {
+        clearInterval(trackUiTimer);
+        trackUiTimer = null;
+    }
+}
+
+function toggleTrackRecording() {
+    if (trackRecording) {
+        const box = document.getElementById('track-box');
+        if (box) box.style.display = 'flex';
+        showNotification('ℹ️ Rekaman masih berjalan');
+        return;
+    }
+    trackRecording = true;
+    trackPaused = false;
+    trackPoints = [];
+    trackDistM = 0;
+    trackLastAccept = 0;
+    trackPausedAccum = 0;
+    trackPauseStarted = 0;
+    trackStartedAt = Date.now();
+
+    if (trackPolyline && map) {
+        map.removeLayer(trackPolyline);
+        trackPolyline = null;
+    }
+    ensureTrackPolyline();
+
+    const box = document.getElementById('track-box');
+    if (box) box.style.display = 'flex';
+    updateTrackUI();
+    startTrackWatch();
+    startTrackUiTimer();
+
+    if (latestCoords) {
+        acceptTrackPoint(latestCoords.lat, latestCoords.lng, null, Date.now());
+    } else if (window._lastPos) {
+        const c = window._lastPos.coords;
+        acceptTrackPoint(c.latitude, c.longitude, c.accuracy, window._lastPos.timestamp || Date.now());
+    }
+
+    showNotification('🔴 Mulai merekam jejak GPS');
+    if (typeof closeWrenchPopup === 'function') closeWrenchPopup();
+}
+
+function pauseResumeTrack() {
+    if (!trackRecording) return;
+    if (trackPaused) {
+        trackPaused = false;
+        trackPausedAccum += Date.now() - trackPauseStarted;
+        trackPauseStarted = 0;
+        showNotification('▶️ Rekaman dilanjutkan');
+    } else {
+        trackPaused = true;
+        trackPauseStarted = Date.now();
+        showNotification('⏸️ Rekaman dijeda');
+    }
+    updateTrackUI();
+}
+
+async function stopTrackRecording() {
+    if (!trackRecording) return;
+    trackRecording = false;
+    trackPaused = false;
+    stopTrackWatch();
+    stopTrackUiTimer();
+
+    const box = document.getElementById('track-box');
+    if (box) box.style.display = 'none';
+    const menu = document.getElementById('menu-record-track');
+    if (menu) menu.textContent = 'Record GPS Tracks';
+
+    const pts = trackPoints.slice();
+    const dist = trackDistM;
+    const duration = trackElapsedMs();
+
+    if (trackPolyline && map) {
+        map.removeLayer(trackPolyline);
+        trackPolyline = null;
+    }
+
+    if (pts.length < 2) {
+        showNotification('⚠️ Jejak terlalu pendek, tidak disimpan');
+        trackPoints = [];
+        trackDistM = 0;
+        return;
+    }
+
+    const md = typeof getActiveMap === 'function' ? getActiveMap() : null;
+    if (!md) {
+        showNotification('⚠️ Aktifkan peta dulu untuk menyimpan jejak');
+        trackPoints = [];
+        trackDistM = 0;
+        return;
+    }
+
+    const nameDefault = 'Track ' + new Date().toLocaleString('id-ID', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    const name = prompt(
+        'Simpan jejak GPS?\nJarak: ' + (typeof formatDist === 'function' ? formatDist(dist) : Math.round(dist) + ' m') +
+        '\nWaktu: ' + trackFormatDur(duration) +
+        '\nTitik: ' + pts.length +
+        '\n\nNama jejak:',
+        nameDefault
+    );
+    if (name === null) {
+        showNotification('Jejak dibatalkan');
+        trackPoints = [];
+        trackDistM = 0;
+        return;
+    }
+
+    const shape = {
+        type: 'line',
+        name: (name || nameDefault).trim() || nameDefault,
+        note: 'GPS track · ' + trackFormatDur(duration) + ' · ' + pts.length + ' titik',
+        created: new Date().toISOString(),
+        coords: pts.map(function(p) { return [p.lng, p.lat]; }),
+        style: {
+            color: '#ef4444',
+            weight: 4,
+            opacity: 0.9,
+            fillColor: '#ef4444',
+            fillOpacity: 0
+        }
+    };
+    md.shapes = md.shapes || [];
+    md.shapes.push(shape);
+    try {
+        await saveMapToDB(md);
+        if (typeof refreshActivePointsLayer === 'function') refreshActivePointsLayer();
+        if (typeof renderPointsView === 'function') renderPointsView();
+        showNotification('✅ Jejak disimpan: ' + shape.name);
+    } catch (e) {
+        alert('Gagal menyimpan jejak: ' + e.message);
+    }
+
+    trackPoints = [];
+    trackDistM = 0;
+}
+
+document.addEventListener('visibilitychange', function () {
+    if (!trackRecording) return;
+    if (!document.hidden) {
+        ensureTrackPolyline();
+        redrawTrackLine();
+        updateTrackUI();
+    }
+});
 
 function updateUserMarker(lat,lng){
     if(userLocationMarker){userLocationMarker.setLatLng([lat,lng]);}
@@ -2852,5 +3142,9 @@ window.closePolygonStyleModal = closePolygonStyleModal;
 window.savePolygonStyle = savePolygonStyle;
 window.updatePolygonOpacityLabel = updatePolygonOpacityLabel;
 window.togglePolygonTransparency = togglePolygonTransparency;
+
+window.toggleTrackRecording = toggleTrackRecording;
+window.pauseResumeTrack = pauseResumeTrack;
+window.stopTrackRecording = stopTrackRecording;
 
 // ===== END OF app.js =====

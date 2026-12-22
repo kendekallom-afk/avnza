@@ -87,7 +87,7 @@
         </button>
         <div id="tools-popup" class="tools-popup" style="display: none;">
             <div class="popup-item" onclick="openCoordinateSearch()">Find By Coordinates</div>
-            <div class="popup-item" onclick="alert('Fitur Rekam GPS')">Record GPS Tracks</div>
+            <div class="popup-item" id="menu-record-track" onclick="toggleTrackRecording(); closeWrenchPopup();">Record GPS Tracks</div>
             <div class="popup-item" onclick="toggleMeasure(); closeWrenchPopup();">Measure Distance or Area</div>
             <div class="popup-item" onclick="openSettings()">Map Features</div>
             <div class="popup-item" onclick="openAppSettings()">Settings</div>
@@ -124,6 +124,22 @@
             <button id="measure-add-btn" style="background: rgba(167,139,250,0.9); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 25px; font-weight: bold; flex-shrink: 0;">+</button>
             <button id="measure-undo-btn" style="background: rgba(255,255,255,0.15); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold; display: none; flex-shrink: 0; justify-content: center; align-items: center; line-height: 1;">−</button>
             <button id="measure-finish-btn" style="background: rgba(255,255,255,0.15); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold; display: none; flex-shrink: 0; justify-content: center; align-items: center; line-height: 1;">=</button>
+        </div>
+    </div>
+    <div id="track-box" style="display:none; position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:1000; background:rgba(0,0,0,0.82); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); color:#fff; padding:8px 14px; border-radius:10px; font-family:-apple-system,BlinkMacSystemFont,sans-serif; border:1px solid rgba(255,255,255,0.15); box-shadow:0 4px 20px rgba(0,0,0,0.45); gap:8px; max-width:95%; pointer-events:auto; white-space:nowrap; flex-direction:column; align-items:center;">
+        <div style="display:flex; align-items:center; gap:10px; font-size:13px;">
+            <span id="track-status-dot" style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;"></span>
+            <span id="track-status-label">Merekam</span>
+            <span style="opacity:.5">·</span>
+            <span id="track-dist">0 m</span>
+            <span style="opacity:.5">·</span>
+            <span id="track-time">00:00</span>
+            <span style="opacity:.5">·</span>
+            <span id="track-pts">0 pts</span>
+        </div>
+        <div style="display:flex; gap:12px;">
+            <button type="button" id="track-pause-btn" onclick="pauseResumeTrack()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;">Pause</button>
+            <button type="button" id="track-stop-btn" onclick="stopTrackRecording()" style="background:rgba(239,68,68,0.85);border:none;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;">Stop</button>
         </div>
     </div>
     <div class="crosshair" aria-hidden="true"><div class="crosshair-center"></div></div>
