@@ -490,3 +490,16 @@ body.in-points-view .toolbar .tool-btn {
 .coord-row input { width: 18px; height: 18px; flex-shrink: 0; margin: 0; accent-color: #1565c0; pointer-events: none; }
 .coord-foot { display: flex; justify-content: space-between; padding: 8px 10px; }
 .coord-foot button { background: none; border: none; color: #1565c0; font-size: 14px; padding: 10px; }
+/* ===== Susunan layer ===== */
+.layer-note { color: #5d839e; font-size: 10px; white-space: nowrap; }
+.file-item.dragging { opacity: 0.55; box-shadow: 0 4px 12px rgba(0,0,0,0.35); }
+.drop-slot { height: 34px; margin-bottom: 8px; border: 2px dashed #5d839e; border-radius: 4px; background: rgba(93,131,158,0.15); }
+.active-layers-list.drop-target { border-color: #5d839e; background-color: rgba(93,131,158,0.12); }
+.drag-ghost { position: fixed; z-index: 4000; pointer-events: none; padding: 6px 12px; background: #5d839e; color: #fff; border-radius: 6px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+/* Nama peta di atas peta: kolom vertikal di kanan atas */
+.active-layers-overlay { left: auto !important; top: 6px; right: 12px; flex-direction: column !important; align-items: flex-end !important; overflow: visible !important; pointer-events: none !important; gap: 4px !important; max-width: 70%; }
+.active-layer-chip { pointer-events: auto; touch-action: none; max-width: 100%; user-select: none; }
+.active-layer-chip.dragging { opacity: 0.6; }
+.layer-row, #library-file-list .file-item { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.layer-row, #library-file-list .file-item { cursor: grab; }
+.file-item.pressing { background-color: #cfe0ee; transform: scale(1.01); }

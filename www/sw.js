@@ -1,10 +1,7 @@
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const APP_CACHE_PREFIX = 'mmaps-app-';
 const APP_CACHE = APP_CACHE_PREFIX + CACHE_VERSION;
 const SHARE_CACHE = 'shared-files';
-// File besar disimpan terpisah agar tidak diunduh ulang tiap CACHE_VERSION naik.
-// Naikkan angkanya hanya bila file GDAL diganti.
-const HEAVY_CACHE = 'mmaps-heavy-v1';
 const NETWORK_TIMEOUT_MS = 3000;
 const APP_SHELL = [
   './',
@@ -17,6 +14,7 @@ const APP_SHELL = [
   './js/kml.js',
   './js/shapes.js',
   './js/coords.js',
+  './js/layers.js',
   './js/kml-worker.js',
   './libs/leaflet/leaflet.css',
   './libs/leaflet/leaflet.js',
@@ -26,7 +24,6 @@ const APP_SHELL = [
   './libs/pdfjs/pdf.worker.min.js',
   './libs/proj4/proj4.js',
   './libs/pako/pako.min.js',
-  './libs/gdal3/gdal3.js',
   './img/icon.png',
   './img/logo.png',
   './img/load_logo.png',
@@ -35,12 +32,8 @@ const APP_SHELL = [
   './icons/icon-maskable-512.png'
 ];
 // Selalu coba versi terbaru dulu; file lain diambil dari cache.
-const NETWORK_FIRST = new Set(['./', './index.html', './manifest.webmanifest', './style/style.css', './js/app.js', './js/extras.js', './js/geopdf.js', './js/kml.js', './js/shapes.js', './js/coords.js', './js/kml-worker.js']
+const NETWORK_FIRST = new Set(['./', './index.html', './manifest.webmanifest', './style/style.css', './js/app.js', './js/extras.js', './js/geopdf.js', './js/kml.js', './js/shapes.js', './js/coords.js', './js/layers.js', './js/kml-worker.js']
   .map(path => new URL(path, self.registration.scope).href));
-const HEAVY_FILES = [
-  './libs/gdal3/gdal3WebAssembly.wasm',
-  './libs/gdal3/gdal3WebAssembly.data'
-].map(path => new URL(path, self.registration.scope).href);
 const APP_SHELL_URLS = new Set(APP_SHELL.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
@@ -52,30 +45,12 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(keys
-        .filter(key => key.startsWith(APP_CACHE_PREFIX) && key !== APP_CACHE)
+        // 'mmaps-heavy-v1' = cache GDAL lama (±38 MB), dibuang
+        .filter(key => (key.startsWith(APP_CACHE_PREFIX) && key !== APP_CACHE) || key === 'mmaps-heavy-v1')
         .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
-});
-
-async function cacheHeavyFiles() {
-  const cache = await caches.open(HEAVY_CACHE);
-  for (const url of HEAVY_FILES) {
-    if (await cache.match(url)) continue;
-    await cache.add(url);
-  }
-}
-
-self.addEventListener('message', event => {
-  if (!event.data || event.data.type !== 'CACHE_HEAVY') return;
-  event.waitUntil(cacheHeavyFiles().then(
-    () => event.source.postMessage({ type: 'OFFLINE_READY' }),
-    err => {
-      console.warn('Gagal menyimpan file GDAL:', err);
-      event.source.postMessage({ type: 'OFFLINE_FAILED' });
-    }
-  ));
 });
 
 self.addEventListener('fetch', event => {
@@ -113,9 +88,7 @@ self.addEventListener('fetch', event => {
   const cacheKey = new URL(url.href);
   cacheKey.search = '';
   cacheKey.hash = '';
-  if (HEAVY_FILES.includes(cacheKey.href)) {
-    event.respondWith(cacheFirst(HEAVY_CACHE, cacheKey.href, req));
-  } else if (NETWORK_FIRST.has(cacheKey.href)) {
+  if (NETWORK_FIRST.has(cacheKey.href)) {
     event.respondWith(networkFirst(cacheKey.href, req));
   } else if (APP_SHELL_URLS.has(cacheKey.href)) {
     event.respondWith(cacheFirst(APP_CACHE, cacheKey.href, req));

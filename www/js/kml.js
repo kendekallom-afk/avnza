@@ -143,8 +143,14 @@ window.onload=function(){
     baseInit.apply(this,arguments);
     map.on('click',e=>{
         if(measureActive)return;
-        const layers=Object.values(activeLayers).map(a=>a.layer).filter(l=>l instanceof KmlLayer).reverse();
-        for(const l of layers){const f=l.hit(e.latlng);if(f)return l.openInfo(f,e.latlng);}
+        // Ambil urutan dari tab Layers (atas = paling depan)
+        const ordered=(typeof getLayerStack==='function'?getLayerStack():Object.keys(activeLayers))
+            .map(id=>activeLayers[id]?.layer)
+            .filter(l=>l instanceof KmlLayer);
+        for(const l of ordered){
+            const f=l.hit(e.latlng);
+            if(f)return l.openInfo(f,e.latlng);
+        }
     });
 };
 })();

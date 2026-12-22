@@ -4,7 +4,7 @@
 
 // ===== GLOBAL VARIABLES =====
 let map, userLocationMarker=null, currentHeading=null, currentView='layers', waypointCount=1, latestCoords=null, activeMapId=null;
-let gdalReady=false, gdal=null, activeLayers={}, scannedKmzFiles=[], defaultDirHandle=null, mapCollection=[], webpOpacity=1;
+let activeLayers={}, scannedKmzFiles=[], defaultDirHandle=null, mapCollection=[], webpOpacity=1;
 let polygonStyleTarget=null;
 
 let selectedNotebookId = null;
@@ -210,7 +210,6 @@ function initMap(){
     window._gpsWatchId = null;
     initGPSWatcher();
     initOrientationWatcher();
-    initGDAL();
     // OTA: beritahu sistem native bahwa app berhasil dimuat (cegah rollback)
     notifyOTAReady();
     // OTA: cek update secara diam-diam 4 detik setelah app siap
@@ -234,16 +233,6 @@ function updateCrosshairDistance(crosshairPosition){
     }
     const position = crosshairPosition || getCrosshairLatLng() || map.getCenter();
     distanceEl.textContent = formatDist(map.distance(position, [latestCoords.lat, latestCoords.lng]));
-}
-
-// ===== ⚠️ GDAL: path sudah diubah ke lokal =====
-async function initGDAL(){
-    try{
-        if(typeof initGdalJs!=='function'){gdalReady=false;return;}
-        gdal = await initGdalJs({ path: 'libs/gdal3', useWorker: false });
-        gdalReady=!!gdal;
-        showNotification('✅ Mesin GIS siap',1800);
-    }catch(err){console.warn('GDAL init gagal:',err);gdalReady=false;gdal=null;}
 }
 
 async function loadAllMapsFromDB(){
@@ -726,65 +715,7 @@ async function convertGeoPDFToWebP(fileData, filename, onProgress) {
     updateProgress(15);
     const src = fileData instanceof Uint8Array ? fileData : new Uint8Array(fileData);
     if (!src.byteLength) throw new Error('Data PDF kosong.');
-    const bytesForGeo = src.slice(0), bytesForGdal = src.slice(0), bytesForPdf = src.slice(0);
-
-    if (gdalReady && gdal) {
-        try {
-            const file = new File([bytesForGdal], filename, { type: 'application/pdf' });
-            console.log('[GDAL TEST] → gdal.open()');
-            const opened = await gdal.open(file);
-            console.log('[GDAL TEST] ← gdal.open()', opened);
-            updateProgress(30);
-            if (opened?.datasets?.length) {
-                const sourceDataset = opened.datasets[0];
-                console.log('[GDAL TEST] → gdal.getInfo()');
-                const sourceInfo = await gdal.getInfo(sourceDataset);
-                console.log('[GDAL TEST] ← gdal.getInfo()', sourceInfo);
-                const sourceWkt = sourceInfo?.projectionWkt || '';
-                const isProjected = /(?:PROJCS|PROJCRS|PROJECTEDCRS)/i.test(sourceWkt);
-                let dataset = sourceDataset;
-                let info = sourceInfo;
-
-                if (isProjected && typeof gdal.gdalwarp === 'function') {
-                    console.log('[GDAL TEST] → gdalwarp()');
-                    const warped = await gdal.gdalwarp(sourceDataset, [
-                        '-of', 'GTiff',
-                        '-t_srs', 'EPSG:4326',
-                        '-r', 'bilinear'
-                    ], filename.replace(/\.[^/.]+$/, '') + '_wgs84');
-                    console.log('[GDAL TEST] ← gdalwarp()', warped);
-                    const warpedOpened = await gdal.open(warped.local);
-                    if (!warpedOpened?.datasets?.length) throw new Error('GDAL: hasil warp WGS84 tidak dapat dibuka.');
-                    dataset = warpedOpened.datasets[0];
-                    info = await gdal.getInfo(dataset);
-                    console.log('[GeoPDF] UTM/projected raster di-warp ke EPSG:4326 sebelum WebP.');
-                }
-
-                if (info?.type === 'raster' && info.corners?.length) {
-                    console.log('[GDAL TEST] → gdal_translate()');
-                    const webpPath = await gdal.gdal_translate(dataset, ['-of', 'WEBP', '-co', 'QUALITY=90'], filename.replace(/\.[^/.]+$/, ''));
-                    const webpBytes = await gdal.getFileBytes(webpPath);
-                    console.log('[GDAL TEST] ← gdal_translate()', webpPath);
-                    const bounds = await cornersToLeafletBounds(info.corners, info.projectionWkt);
-                    if (!bounds) throw new Error('GDAL: georeferensi tidak valid.');
-                    updateProgress(90);
-                    try { gdal.close(dataset); } catch (_) {}
-                    if (dataset !== sourceDataset) {
-                        try { gdal.close(sourceDataset); } catch (_) {}
-                    }
-                    updateProgress(100);
-                    return { webpData: toArrayBuffer(webpBytes), metadata: { name: filename, bounds, width: info.width, height: info.height, projectionWkt: info.projectionWkt || '', source: isProjected ? 'gdal3.js + gdalwarp EPSG:4326' : 'gdal3.js', format: 'webp', scheme: 'image-overlay', jsonVersion: 1 } };
-                }
-            }
-        } catch (err) {
-    console.error('❌ GDAL ERROR:', err);
-    console.error('❌ message:', err?.message);
-    console.error('❌ stack:', err?.stack);
-    console.error('❌ detail:', JSON.stringify(err, null, 2));
-
-    console.warn('Jalur GDAL gagal, lanjut PDF.js:', err);
-}
-    }
+    const bytesForGeo = src.slice(0), bytesForPdf = src.slice(0);
 
     const geoCandidates = await extractAllGeoPDFGeoreferences(bytesForGeo);
     updateProgress(30);
@@ -1540,7 +1471,6 @@ function renderLibraryContent(){
         +'<button class="add-btn" onclick="uploadMaps()"><svg class="icon" style="width:14px;height:14px;display:inline;vertical-align:middle;"><use href="#icon-upload"></use></svg> Upload Maps</button>'
         +'</div>'
         +'<div style="font-size:12px;color:#555;margin-bottom:8px;">Total: <b>'+mapCollection.length+'</b> peta tersimpan '
-        +(gdalReady?'<span style="color:#4CAF50;margin-left:8px;">✅ gdal3.js siap</span>':'<span style="color:#ff9800;margin-left:8px;">⚠️ gdal3.js tidak tersedia</span>')
         +'</div>'
         +'<div id="library-file-list"></div>';
     renderLibraryFileList();
