@@ -351,7 +351,6 @@ function updateTrackUI() {
     if (distEl) distEl.textContent = typeof formatDist === 'function' ? formatDist(trackDistM) : (Math.round(trackDistM) + ' m');
     if (timeEl) timeEl.textContent = trackFormatDur(trackElapsedMs());
     if (ptsEl) ptsEl.textContent = trackPoints.length + ' pts';
-
     if (!trackRecording) {
         if (label) label.textContent = 'Siap';
         if (dot) dot.style.background = '#94a3b8';
