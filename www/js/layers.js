@@ -116,7 +116,29 @@ window.renderLibraryFileList=function(){
         const m=(row.querySelector('.delete-btn')?.getAttribute('onclick')||'').match(/deleteMap\('([^']+)'\)/);
         if(m)row.dataset.id=m[1];
     });
+    applyLibraryOrder();
 };
+// Urutan file di Map Library (atas dulu), tersimpan di perangkat; file baru masuk paling atas
+const LIB_KEY='mmaps-library-order';
+let libOrder=[];
+try{libOrder=JSON.parse(localStorage.getItem(LIB_KEY)||'[]').filter(x=>typeof x==='string');}catch(e){}
+function applyLibraryOrder(){
+    const list=document.getElementById('library-file-list');if(!list)return;
+    const rows=[...list.querySelectorAll('.file-item[data-id]')],rank=r=>libOrder.indexOf(r.dataset.id);
+    const fresh=rows.filter(r=>rank(r)<0),known=rows.filter(r=>rank(r)>=0).sort((a,b)=>rank(a)-rank(b));
+    [...fresh,...known].forEach(r=>list.appendChild(r));
+}
+function commitLibraryOrder(){
+    libOrder=[...document.querySelectorAll('#library-file-list .file-item[data-id]')].map(r=>r.dataset.id);
+    try{localStorage.setItem(LIB_KEY,JSON.stringify(libOrder));}catch(e){}
+}
+// Ketuk baris = tambahkan ke Layers
+document.getElementById('library-content').addEventListener('click',e=>{
+    const row=e.target.closest('.file-item[data-id]');
+    if(!row||e.target.closest('button'))return;
+    if(activeLayers[row.dataset.id])showNotification('ℹ️ Sudah ada di Layers',1800);
+    else activateMap(row.dataset.id);
+});
 async function dropFromLibrary(id,index){
     const above=stack().filter(x=>x!==id)[index];       // layer yang akan berada tepat di bawahnya
     order=order.filter(x=>x!==id);
@@ -126,7 +148,8 @@ async function dropFromLibrary(id,index){
 }
 (function libraryDrag(){
     const library=document.getElementById('library-content'),target=document.getElementById('active-layers');
-    let ghost=null,slot=null;
+    let ghost=null,slot=null,home=null;
+    const listEl=()=>document.getElementById('library-file-list');   // dibuat ulang saat render
     const place=e=>{
         const r=target.getBoundingClientRect();
         const over=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-12&&e.clientY<=r.bottom+12;
@@ -140,16 +163,29 @@ async function dropFromLibrary(id,index){
     };
     pressDrag(library,'#library-file-list .file-item',{
         start:(d,e)=>{
-            d.row.classList.add('dragging');
-            ghost=document.createElement('div');ghost.className='drag-ghost';
+            d.row.classList.add('dragging');home=d.row.nextElementSibling;
+            ghost=document.createElement('div');ghost.className='drag-ghost';ghost.style.display='none';
             ghost.textContent=d.row.querySelector('.file-name')?.textContent||'';document.body.appendChild(ghost);
         },
-        move:(d,e)=>{ghost.style.left=e.clientX+12+'px';ghost.style.top=e.clientY-16+'px';place(e);},
+        move:(d,e)=>{
+            ghost.style.left=e.clientX+12+'px';ghost.style.top=e.clientY-16+'px';
+            const over=place(e)>=0;
+            ghost.style.display=over?'':'none';
+            if(over)return;
+            // di dalam Library: susun ulang barisnya langsung
+            const list=listEl(),others=[...list.querySelectorAll('.file-item')].filter(x=>x!==d.row);
+            const next=others.find(x=>e.clientY<x.getBoundingClientRect().top+x.getBoundingClientRect().height/2);
+            list.insertBefore(d.row,next||null);
+        },
         end:async(d,e)=>{
             d.row.classList.remove('dragging');
             const index=e.type==='pointerup'?place(e):-1;
             ghost.remove();ghost=null;if(slot){slot.remove();slot=null;}target.classList.remove('drop-target');
-            if(index>=0&&d.row.dataset.id)await dropFromLibrary(d.row.dataset.id,index);
+            if(index>=0&&d.row.dataset.id){
+                listEl().insertBefore(d.row,home);             // dilepas di Layers: posisi di Library tidak berubah
+                await dropFromLibrary(d.row.dataset.id,index);
+            }else if(e.type==='pointerup')commitLibraryOrder();
+            else listEl().insertBefore(d.row,home);
         }
     });
 })();
