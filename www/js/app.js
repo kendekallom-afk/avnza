@@ -741,6 +741,7 @@ function startGPS() {
             const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy);
             latestCoords = { lat: lat, lng: lng };
             window._lastPos = pos;
+            if (window.onGpsFix) window.onGpsFix(pos);
             updateCrosshairDistance();
             updateUserMarker(lat, lng);
             showCoords(lat, lng);

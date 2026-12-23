@@ -239,3 +239,26 @@ async function exportPackage(format){
         showNotification(missing?'⚠️ Selesai, tetapi '+missing+' foto tidak terbaca':'✅ Ekspor selesai',5000);
     }catch(e){console.error(e);showNotification('❌ Ekspor gagal: '+e.message,6000);}
 }
+
+// ----- Ekspor GPX: titik -> waypoint, garis/jejak -> track, poligon -> track tertutup -----
+function gpxTime(v){const d=new Date(v);return v&&!isNaN(d)?'<time>'+d.toISOString()+'</time>':'';}
+function exportGPX(){
+    const am=getActiveMap();if(!am)return alert('Aktifkan peta terlebih dahulu.');
+    const points=(am.geojson?.features||[]).filter(f=>f.geometry?.type==='Point'),shapes=am.shapes||[];
+    if(!points.length&&!shapes.length)return alert('Tidak ada data.');
+    const pt=(tag,lat,lon,extra)=>'<'+tag+' lat="'+(+lat).toFixed(7)+'" lon="'+(+lon).toFixed(7)+'">'+extra+'</'+tag+'>';
+    let xml='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="mMaps" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>'+esc(am.name)+'</name><time>'+new Date().toISOString()+'</time></metadata>\n';
+    points.forEach(f=>{
+        const p=f.properties||{},[lon,lat]=f.geometry.coordinates,jenis=POINT_TYPES[p.pointType]?.label;
+        xml+=pt('wpt',lat,lon,'<name>'+esc(p.name||'Titik')+'</name>'+(p.note?'<desc>'+esc(p.note)+'</desc>':'')+gpxTime(p.timestamp)+(jenis?'<type>'+esc(jenis)+'</type>':''))+'\n';
+    });
+    shapes.forEach(s=>{
+        const ring=s.type==='polygon'?s.coords.concat([s.coords[0]]):s.coords;
+        const note=(s.note||'')+(s.type==='polygon'?(s.note?' · ':'')+'Poligon (jalur tertutup)':'');
+        xml+='<trk><name>'+esc(s.name)+'</name>'+(note?'<desc>'+esc(note)+'</desc>':'')+'<trkseg>'
+            +ring.map((c,i)=>pt('trkpt',c[1],c[0],s.times?.[i]?gpxTime(s.times[i]):'')).join('')+'</trkseg></trk>\n';
+    });
+    xml+='</gpx>\n';
+    saveFile(new Blob([xml],{type:'application/gpx+xml'}),safeName(am.name.replace(/\.[^.]+$/,''))+'.gpx');
+    showNotification('✅ GPX diekspor: '+points.length+' waypoint, '+shapes.length+' jalur',4000);
+}

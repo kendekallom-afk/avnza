@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v12';
+const CACHE_VERSION = 'v13';
 const APP_CACHE_PREFIX = 'mmaps-app-';
 const APP_CACHE = APP_CACHE_PREFIX + CACHE_VERSION;
 const SHARE_CACHE = 'shared-files';
@@ -15,6 +15,7 @@ const APP_SHELL = [
   './js/shapes.js',
   './js/coords.js',
   './js/layers.js',
+  './js/tracking.js',
   './js/kml-worker.js',
   './libs/leaflet/leaflet.css',
   './libs/leaflet/leaflet.js',
@@ -32,7 +33,7 @@ const APP_SHELL = [
   './icons/icon-maskable-512.png'
 ];
 // Selalu coba versi terbaru dulu; file lain diambil dari cache.
-const NETWORK_FIRST = new Set(['./', './index.html', './manifest.webmanifest', './style/style.css', './js/app.js', './js/extras.js', './js/geopdf.js', './js/kml.js', './js/shapes.js', './js/coords.js', './js/layers.js', './js/kml-worker.js']
+const NETWORK_FIRST = new Set(['./', './index.html', './manifest.webmanifest', './style/style.css', './js/app.js', './js/extras.js', './js/geopdf.js', './js/kml.js', './js/shapes.js', './js/coords.js', './js/layers.js', './js/tracking.js', './js/kml-worker.js']
   .map(path => new URL(path, self.registration.scope).href));
 const APP_SHELL_URLS = new Set(APP_SHELL.map(path => new URL(path, self.registration.scope).href));
 

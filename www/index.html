@@ -191,6 +191,7 @@
             <button onclick="exportPoints('kml')"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-file-code"></use></svg> KML</button>
             <button onclick="exportPackage('kmz')">KMZ + Foto</button>
             <button onclick="exportPackage('shp')">SHP (zip)</button>
+            <button onclick="exportGPX()">GPX</button>
             <button class="danger" onclick="clearAllPoints()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-trash"></use></svg> Hapus Semua</button>
         </div>
     </div>
@@ -398,6 +399,7 @@
 <script src="js/shapes.js"></script>
 <script src="js/coords.js"></script>
 <script src="js/layers.js"></script>
+<script src="js/tracking.js"></script>
 <script>
 if ('serviceWorker' in navigator &&
     !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
