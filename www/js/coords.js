@@ -7,8 +7,8 @@ try{const v=localStorage.getItem('mmaps-coord');if(FORMATS[v])current=v;}catch(e
 function sexa(value,pos,neg,withSeconds){
     const hemi=value<0?neg:pos,scale=withSeconds?360000:600000;   // bulatkan sekali agar tak muncul 60
     const total=Math.round(Math.abs(value)*scale),deg=Math.floor(total/scale),rest=total-deg*scale;
-    if(!withSeconds)return deg+'° '+(rest/10000).toFixed(4)+"' "+hemi;
-    return deg+'° '+Math.floor(rest/6000)+"' "+((rest%6000)/100).toFixed(2)+'" '+hemi;
+    if(!withSeconds)return deg+'°'+(rest/10000).toFixed(4)+"'"+hemi;
+    return deg+'°'+Math.floor(rest/6000)+"'"+((rest%6000)/100).toFixed(2)+'"'+hemi;
 }
 function utm(lat,lon){
     const zone=Math.min(60,Math.floor((lon+180)/6)+1);
@@ -20,7 +20,7 @@ function format(lat,lon,type=current){
     if(type==='dmm'||type==='dms')return[sexa(lat,'N','S',type==='dms'),sexa(lon,'E','W',type==='dms')];
     if((type==='utm'||type==='mgrs')&&lat>=-80&&lat<=84){
         const u=utm(lat,lon);
-        if(type==='utm')return[u.zone+u.band+' '+Math.round(u.e)+' mE',Math.round(u.n)+' mN'];
+        if(type==='utm')return[u.zone+(lat<0?'S':'N')+' '+Math.round(u.e)+' mE',Math.round(u.n)+' mN'];
         const col=['ABCDEFGH','JKLMNPQR','STUVWXYZ'][(u.zone-1)%3][Math.floor(u.e/100000)-1];
         const row='ABCDEFGHJKLMNPQRSTUV'[(Math.floor(u.n/100000)+(u.zone%2?0:5))%20];
         const five=v=>String(Math.floor(v%100000)).padStart(5,'0');
