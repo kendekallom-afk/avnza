@@ -43,8 +43,10 @@ function placemark(x){
     const head=x.replace(/<(?:\w+:)?(Point|LineString|Polygon|MultiGeometry)[\s>][\s\S]*<\/(?:\w+:)?\1>/g,'');
     const inline=tag(head,'Style');
     const common={name:val(head,'name')||'Elemen '+(i+1),style:(val(x,'styleUrl')||'').split('#').pop(),inline:inline?style(inline):null};
-    all(x,'Point').forEach(p=>add(0,[ring(p)],common));
-    all(x,'LineString').forEach(p=>add(1,[ring(p)],common));
+    // info hanya disimpan bila ada data tambahan, agar KML penuh titik tetap hemat memori
+    const extra=/<(?:\w+:)?(ExtendedData|description)[\s>]/.test(head)?{info:head}:{};
+    all(x,'Point').forEach((p,j)=>add(0,[ring(p)],Object.assign({key:'placemark-'+i+'-point-'+j},extra,common)));
+    all(x,'LineString').forEach((p,j)=>add(1,[ring(p)],Object.assign({key:'placemark-'+i+'-line-'+j},extra,common)));
     all(x,'Polygon').forEach((p,j)=>{
         const outer=ring(tag(p,'outerBoundaryIs')||p),holes=all(p,'innerBoundaryIs').map(ring);
         if(outer.length)add(2,[outer,...holes],Object.assign({key:'placemark-'+i+'-polygon-'+j,info:head},common));

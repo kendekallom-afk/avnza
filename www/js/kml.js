@@ -1,6 +1,21 @@
 // ===== Layer KML ringan: digambar per petak, hanya area yang terlihat =====
 (function(){
 const unproject=(x,y)=>L.latLng(Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI,x*360-180);
+// Ikon waypoint pada titik KML/SHP (sama dengan jenis titik di aplikasi)
+const PIN=new Path2D('M12 2C8 2 5 5 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-4-3-7-7-7z');
+function drawIcon(ctx,x,y,t){
+    ctx.save();ctx.globalAlpha=1;
+    if(t.emoji==='pin'){
+        ctx.translate(x-13,y-24);ctx.scale(1.1,1.1);                     // ujung pin tepat di titik
+        ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=3;ctx.fillStyle=t.color;ctx.fill(PIN);
+        ctx.shadowColor='transparent';ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke(PIN);
+        ctx.beginPath();ctx.arc(12,9,2.3,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();
+    }else{
+        ctx.font='22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=2;ctx.fillText(t.emoji,x,t.emoji==='📍'?y-11:y);
+    }
+    ctx.restore();
+}
 const KmlLayer=L.GridLayer.extend({
     initialize(features,styles,maps,mapId){
         L.GridLayer.prototype.initialize.call(this,{maxZoom:22,zIndex:400,updateWhenZooming:false,keepBuffer:1,className:'kml-tiles'});
@@ -15,7 +30,7 @@ const KmlLayer=L.GridLayer.extend({
         const line=s.line?.color||'#000000';
         return Object.assign({stroke:s.hasOutline!==false,color:line,opacity:s.line?.opacity??1,weight:s.weight??3,
             fill:true,fillColor:s.poly?.color||line,fillOpacity:s.hasFill===false?0:(s.poly?.opacity??0.6)},
-            f.key&&md?.polygonStyles?.[f.key],f.custom);
+            md?.allStyles?.[f.type===0?'point':f.type===1?'line':''],f.key&&md?.polygonStyles?.[f.key],f.custom);
     },
     createTile(coords,done){
         const tile=document.createElement('canvas'),size=this.getTileSize();
@@ -47,6 +62,7 @@ const KmlLayer=L.GridLayer.extend({
             const tiny=f.type&&(b[2]-b[0])*world<2&&(b[3]-b[1])*world<2;
             if(tiny){ctx.globalAlpha=1;ctx.fillStyle=s.color;ctx.fillRect(b[0]*world-ox,b[1]*world-oy,1.5,1.5);continue;}
             ctx.beginPath();
+            if(f.type===0&&s.icon&&POINT_TYPES[s.icon]){drawIcon(ctx,f.xy[0]*world-ox,f.xy[1]*world-oy,POINT_TYPES[s.icon]);continue;}
             if(f.type===0)ctx.arc(f.xy[0]*world-ox,f.xy[1]*world-oy,6,0,2*Math.PI);
             else{
                 let start=0;
@@ -91,7 +107,12 @@ const KmlLayer=L.GridLayer.extend({
     openInfo(f,latlng){
         const md=mapCollection.find(m=>m.id===this.mapId);
         if(f.type!==2){
-            const el=document.createElement('b');el.textContent=f.name;   // teks, bukan HTML
+            if(window.openFeatureInfo)return openFeatureInfo(this,f,latlng);
+            const el=document.createElement('div'),b=document.createElement('b');
+            b.textContent=f.name;el.appendChild(b);                       // teks, bukan HTML
+            Object.entries(f.attrs||{}).slice(0,12).forEach(([k,v])=>{    // atribut shapefile
+                const line=document.createElement('div');line.style.fontSize='12px';line.textContent=k+': '+v;el.appendChild(line);
+            });
             L.popup().setLatLng(latlng).setContent(el).openOn(this._map);return;
         }
         let start=0;
@@ -102,6 +123,8 @@ const KmlLayer=L.GridLayer.extend({
         openPolygonInfoPopup(latlng,poly,md,f.key,f.name,doc.documentElement.firstElementChild||doc.documentElement);
     }
 });
+
+window.KmlLayer=KmlLayer;
 
 function load(md){
     return new Promise((resolve,reject)=>{
