@@ -204,6 +204,7 @@ onmessage=async e=>{
         const names=Object.keys(zip.files).filter(n=>!zip.files[n].dir&&!/__MACOSX|\/\._|^\._/.test(n));
         const files={};names.forEach(n=>{files[key(n)+'.'+n.split('.').pop().toLowerCase()]=n;});
         const shps=names.filter(n=>/\.shp$/i.test(n)),lyrx=names.filter(n=>/\.lyrx$/i.test(n)),hasLyr=names.some(n=>/\.lyr$/i.test(n));
+        if(names.includes('manifest.json')&&names.includes('catatan.json'))throw new Error('Ini file cadangan mMaps. Pulihkan lewat Kelola Titik > Import.');
         if(!shps.length)throw new Error('Tidak ada file .shp di dalam zip.');
         if(e.data.probe){postMessage({probe:{layers:shps.map(base),lyrx:lyrx.length>0,lyr:hasLyr}});return;}
         const docs=[];
