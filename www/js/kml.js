@@ -118,6 +118,7 @@ const KmlLayer=L.GridLayer.extend({
         let start=0;
         const rings=Array.from(f.ends,end=>{const r=[];for(let i=start;i<end;i+=2)r.push(unproject(f.xy[i],f.xy[i+1]));start=end;return r;});
         const poly=L.polygon(rings,this.styleOf(f)),layer=this;
+        poly._srcFeature=f;poly._srcLayer=this;                  // dipakai tombol "Salin ke Features"
         poly.setStyle=function(s){L.setOptions(this,s);f.custom=s;layer.redraw();return this;};
         const doc=new DOMParser().parseFromString('<x xmlns:kml="k" xmlns:gx="g" xmlns:xsi="x" xmlns:atom="a">'+f.info+'</x>','text/xml');
         openPolygonInfoPopup(latlng,poly,md,f.key,f.name,doc.documentElement.firstElementChild||doc.documentElement);

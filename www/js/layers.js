@@ -39,7 +39,7 @@ window.updateActiveLayersUI=function(){
             +'<div class="file-info"><svg class="icon" style="width:16px;height:16px;color:#5d839e"><use href="#'+icon+'"></use></svg>'
             +'<span class="file-name">'+esc(label(it))+'</span>'
             +(isPdf(id)?'<small class="layer-note" title="PDF selalu tampil paling atas di peta">🔝 selalu di atas</small>':'')
-            +'</div><button class="remove-btn" onclick="deactivateMap(\''+esc(id)+'\')">Hapus</button></div>';
+            +'</div></div>';
     };
     box.innerHTML=stack().map(id=>row(id,false)).join('')+(activeLayers.basemap?row('basemap',true):'');
     apply();
@@ -50,6 +50,14 @@ window.updateMapActiveLayersOverlay=function(){
     el.innerHTML=stack().map(id=>'<div class="active-layer-chip" data-id="'+esc(id)+'" title="Ketuk: zoom • Seret: ubah susunan">🔍 '+esc(label(activeLayers[id]))+'</div>').join('');
     el.style.display=el.innerHTML?'flex':'none';
 };
+// Ketuk baris di Layers = buka peta dan zoom ke layer itu (basemap: ke layer teratas)
+document.getElementById('active-layers').addEventListener('click',e=>{
+    const row=e.target.closest('.layer-row');if(!row)return;
+    const target=row.dataset.id==='basemap'?stack()[0]:row.dataset.id;
+    goToMapView();
+    if(!target)return showNotification('ℹ️ Belum ada peta di Layers.',2000);
+    setTimeout(()=>{map.invalidateSize();zoomToActiveLayer(target);},250);
+});
 // Ketuk nama = zoom ke layer
 document.getElementById('active-layers-overlay').addEventListener('click',e=>{
     const chip=e.target.closest('.active-layer-chip');if(chip)zoomToActiveLayer(chip.dataset.id);
@@ -114,7 +122,9 @@ window.renderLibraryFileList=function(){
     baseLibrary();
     document.querySelectorAll('#library-file-list .file-item').forEach(row=>{
         const m=(row.querySelector('.delete-btn')?.getAttribute('onclick')||'').match(/deleteMap\('([^']+)'\)/);
-        if(m)row.dataset.id=m[1];
+        if(!m)return;
+        row.dataset.id=m[1];
+        row.querySelector('.delete-btn').setAttribute('onclick',"confirmDeleteMap('"+m[1]+"')");   // hapus 2 langkah
     });
     applyLibraryOrder();
 };
@@ -136,8 +146,11 @@ function commitLibraryOrder(){
 document.getElementById('library-content').addEventListener('click',e=>{
     const row=e.target.closest('.file-item[data-id]');
     if(!row||e.target.closest('button'))return;
-    if(activeLayers[row.dataset.id])showNotification('ℹ️ Sudah ada di Layers',1800);
-    else activateMap(row.dataset.id);
+    const id=row.dataset.id;
+    if(activeLayers[id]){
+        const md=mapCollection.find(m=>m.id===id);
+        if(confirm('Lepas "'+(md?md.name:'peta ini')+'" dari Layers?\n\nData peta tidak dihapus, hanya disembunyikan dari peta.'))deactivateMap(id);
+    }else activateMap(id);
 });
 async function dropFromLibrary(id,index){
     const above=stack().filter(x=>x!==id)[index];       // layer yang akan berada tepat di bawahnya
@@ -191,6 +204,39 @@ async function dropFromLibrary(id,index){
 })();
 
 // Nonaktif/hapus: urutan dilepas, layer yang ditambah lagi kembali ke paling atas
+// ----- Hapus peta: konfirmasi dua langkah, dengan pilihan backup -----
+const backupDlg=document.createElement('div');
+backupDlg.className='modal-overlay';backupDlg.style.zIndex=3300;
+backupDlg.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Backup sebelum menghapus?</span></div>'+
+'<small id="bk-text"></small>'+
+'<div class="sh-buttons" style="flex-direction:column;align-items:stretch">'+
+'<button class="add-btn" id="bk-yes">Ya, backup lalu hapus</button>'+
+'<button class="remove-btn" id="bk-no">Tidak, hapus tanpa backup</button>'+
+'<button class="action-btn" id="bk-cancel">Batal, jangan hapus</button></div></div>';
+document.body.appendChild(backupDlg);
+function askBackup(name){
+    backupDlg.querySelector('#bk-text').textContent='Peta "'+name+'" akan dihapus bersama seluruh datanya. Simpan cadangan (zip) dulu agar bisa dipulihkan lewat Import?';
+    backupDlg.classList.add('active');
+    return new Promise(resolve=>{
+        const done=v=>{backupDlg.classList.remove('active');resolve(v);};
+        backupDlg.querySelector('#bk-yes').onclick=()=>done('backup');
+        backupDlg.querySelector('#bk-no').onclick=()=>done('nobackup');
+        backupDlg.querySelector('#bk-cancel').onclick=()=>done('cancel');
+    });
+}
+window.confirmDeleteMap=async function(id){
+    const md=mapCollection.find(m=>m.id===id);if(!md)return;
+    if(!confirm('Yakin akan menghapus peta "'+md.name+'" beserta SELURUH datanya (titik, garis, poligon, jejak, dan foto)?\n\nTindakan ini tidak bisa dibatalkan.'))return;
+    const choice=await askBackup(md.name);
+    if(choice==='cancel')return showNotification('Penghapusan dibatalkan',2500);
+    if(choice==='backup'){
+        const ok=window.exportBackup?await exportBackup(md):false;
+        if(!ok)return alert('Backup gagal, jadi peta tidak dihapus.');
+    }
+    const ask=window.confirm;window.confirm=()=>true;        // pertanyaan sudah dijawab di atas
+    try{await deleteMap(id);}finally{window.confirm=ask;}
+};
+
 const baseDeactivate=window.deactivateMap;
 window.deactivateMap=function(id){order=order.filter(x=>x!==id);persist();return baseDeactivate(id);};
 updateActiveLayersUI();

@@ -72,7 +72,7 @@
         <div id="lng">0.000000</div>
         <div id="lat">0.000000</div>
     </div>
-    <button class="tool-btn" id="btn-manage-points" onclick="goToPointsView()" title="Kelola Titik" style="display:none;">
+    <button class="tool-btn" id="btn-manage-points" onclick="goToPointsView()" title="Map Features" style="display:none;">
         <svg class="icon"><use href="#icon-kelola-titik"></use></svg>
     </button>
     <button class="tool-btn" id="btn-goto-layers" onclick="goToLayersView()" title="Tampilan Layers" style="display:none;">
@@ -89,7 +89,6 @@
             <div class="popup-item" onclick="openCoordinateSearch()">Find By Coordinates</div>
             <div class="popup-item" id="menu-record-track" onclick="toggleTrackRecording(); closeWrenchPopup();">Record GPS Tracks</div>
             <div class="popup-item" onclick="toggleMeasure(); closeWrenchPopup();">Measure Distance or Area</div>
-            <div class="popup-item" onclick="openSettings()">Map Features</div>
             <div class="popup-item" onclick="openAppSettings()">Settings</div>
         </div>
     </div>
@@ -179,7 +178,7 @@
 
 <div id="points-view" class="view">
     <div style="padding:12px 16px; background:#e2e2e2; border-bottom:2px solid #a0a0a0; flex-shrink:0;">
-        <h2 class="section-title" style="margin-bottom:4px;">📝 Kelola Titik</h2>
+        <h2 class="section-title" style="margin-bottom:4px;">📝 Map Features</h2>
         <select id="notebook-select" onchange="switchNotebook(this.value)" style="width:100%;padding:8px;border-radius:4px;border:1px solid #aaa;font-size:13px;margin-bottom:4px;"></select>
         <div style="font-size:12px; color:#666;" id="points-map-name">Pilih peta terlebih dahulu</div>
     </div>
@@ -262,7 +261,7 @@
                 <button type="button" class="tool-btn" title="Batal" onclick="closePointEdit()" style="width:36px;height:36px;color:#666;background:#eee;border-radius:8px;">✕</button>
                 <button type="button" class="tool-btn" title="OK / Simpan" onclick="savePointEdit()" style="width:36px;height:36px;color:#2e7d32;background:#e8f5e9;border-radius:8px;font-size:18px;">✔</button>
                 <button type="button" class="tool-btn" title="Pindah ke peta lain" onclick="movePointFromEditModal()" style="width:36px;height:36px;color:#5d839e;background:#e3f2fd;border-radius:8px;">📤</button>
-                <button type="button" class="tool-btn" title="Kelola Titik" onclick="closePointEdit();goToPointsView();" style="width:36px;height:36px;color:#5d839e;background:#e8eaf6;border-radius:8px;">
+                <button type="button" class="tool-btn" title="Map Features" onclick="closePointEdit();goToPointsView();" style="width:36px;height:36px;color:#5d839e;background:#e8eaf6;border-radius:8px;">
                     <svg class="icon" style="width:20px;height:20px;"><use href="#icon-kelola-titik"></use></svg>
                 </button>
             </div>

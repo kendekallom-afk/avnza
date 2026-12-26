@@ -11,7 +11,7 @@ const ext={kml:'kml',kmz:'kmz',shp:'zip'};
 const OPTIONS=[
     ['txt','TXT','Daftar titik (teks)'],
     ['csv','CSV','Daftar titik (tabel)'],
-    ['kml','KML','Pilih: titik, garis, dan/atau poligon'],
+    ['kml','KML','Titik untuk Google Earth'],
     ['kmz','KMZ + Foto','Titik, garis, poligon, dan foto'],
     ['shp','SHP (zip)','Untuk GIS: titik, garis, poligon'],
     ['gpx','GPX','Waypoint dan jejak untuk GPS'],
@@ -19,11 +19,11 @@ const OPTIONS=[
 ];
 const dialog=document.createElement('div');
 dialog.className='modal-overlay';dialog.style.zIndex=3150;
-dialog.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Export</span></div><small id="ex-map"></small><div id="ex-list"></div><div id="ex-kml"></div>'+
+dialog.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Export</span></div><small id="ex-map"></small><div id="ex-list"></div>'+
 '<div class="sh-buttons"><button class="action-btn" id="ex-cancel">Batal</button><button class="add-btn" id="ex-go">Export</button></div></div>';
 document.body.appendChild(dialog);
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:
-'#ex-kml{display:none;margin:2px 0 4px 28px;padding:8px 10px;background:#f4f4f4;border-radius:6px}#ex-kml b{display:block;font-weight:500;font-size:13px;margin-bottom:4px}#ex-kml label{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding:3px 0}#ex-kml input{margin:0}#ex-kml label.off{color:#aaa}#ex-list{display:flex;flex-direction:column;gap:2px}.ex-row{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px;padding:8px 4px;border-bottom:1px solid #eee}.ex-row input{margin:3px 0 0}.ex-row b{display:block;font-weight:500}.ex-row small{color:#777}'}));
+'#ex-list{display:flex;flex-direction:column;gap:2px}.ex-row{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px;padding:8px 4px;border-bottom:1px solid #eee}.ex-row input{margin:3px 0 0}.ex-row b{display:block;font-weight:500}.ex-row small{color:#777}'}));
 let chosen='kmz';
 try{chosen=localStorage.getItem('mmaps-export-choice')||'kmz';}catch(e){}
 function renderList(){
@@ -36,76 +36,23 @@ function renderList(){
         dialog.querySelector('#ex-list').appendChild(row);
     });
 }
-// ----- Pilihan jenis untuk KML -----
-const KML_KINDS=[['points','Titik'],['lines','Garis & jejak'],['polygons','Poligon']];
-let kmlKinds={points:true,lines:false,polygons:false};
-try{kmlKinds=Object.assign(kmlKinds,JSON.parse(localStorage.getItem('mmaps-export-kml')||'{}'));}catch(e){}
-function kmlCounts(md){
-    const shapes=md.shapes||[];
-    return{points:(md.geojson?.features||[]).filter(f=>f.geometry?.type==='Point').length,
-        lines:shapes.filter(s=>s.type==='line').length,polygons:shapes.filter(s=>s.type==='polygon').length};
-}
-function renderKinds(){
-    const md=getActiveMap(),box=dialog.querySelector('#ex-kml'),counts=md?kmlCounts(md):{};
-    box.innerHTML='<b>Yang diexport:</b>';
-    KML_KINDS.forEach(([key,label])=>{
-        const row=document.createElement('label'),n=counts[key]||0;
-        row.className=n?'':'off';
-        row.innerHTML='<input type="checkbox"><span></span>';
-        const input=row.querySelector('input');
-        input.dataset.kind=key;input.disabled=!n;input.checked=!!n&&!!kmlKinds[key];
-        row.querySelector('span').textContent=label+' ('+n+')';
-        box.appendChild(row);
-    });
-    box.style.display=(dialog.querySelector('input[name=ex-format]:checked')?.value==='kml')?'block':'none';
-}
-dialog.addEventListener('change',e=>{if(e.target.name==='ex-format')renderKinds();});
 window.openExportDialog=function(){
     const md=getActiveMap();
     if(!md)return alert('Aktifkan peta terlebih dahulu.');
     dialog.querySelector('#ex-map').textContent='Peta: '+md.name;
     if(!OPTIONS.some(o=>o[0]===chosen))chosen='kmz';
-    renderList();renderKinds();dialog.classList.add('active');
+    renderList();dialog.classList.add('active');
 };
 dialog.querySelector('#ex-cancel').onclick=()=>dialog.classList.remove('active');
 dialog.querySelector('#ex-go').onclick=()=>{
     const pick=dialog.querySelector('input[name=ex-format]:checked');if(!pick)return;
     chosen=pick.value;try{localStorage.setItem('mmaps-export-choice',chosen);}catch(e){}
     dialog.classList.remove('active');
-    if(chosen==='kml'){
-        const kinds={};dialog.querySelectorAll('#ex-kml input').forEach(i=>{kinds[i.dataset.kind]=i.checked;});
-        if(!Object.values(kinds).some(Boolean)){dialog.classList.add('active');return alert('Pilih minimal satu: titik, garis, atau poligon.');}
-        kmlKinds=Object.assign(kmlKinds,kinds);try{localStorage.setItem('mmaps-export-kml',JSON.stringify(kmlKinds));}catch(e){}
-        return exportKml(kinds);
-    }
     if(chosen==='backup')exportBackup();
     else if(chosen==='kmz'||chosen==='shp')exportPackage(chosen);
     else if(chosen==='gpx')exportGPX();
     else exportPoints(chosen);
 };
-
-// ----- Ekspor KML sesuai jenis yang dipilih -----
-function exportKml(kinds){
-    const md=getActiveMap();if(!md)return alert('Aktifkan peta terlebih dahulu.');
-    const counts=kmlCounts(md),shapes=md.shapes||[];
-    let body='';const parts=[];
-    if(kinds.points&&counts.points){
-        (md.geojson.features||[]).filter(f=>f.geometry?.type==='Point').forEach(f=>{
-            const p=f.properties||{},[lon,lat]=f.geometry.coordinates,jenis=POINT_TYPES[p.pointType]?.label;
-            const desc=[p.note,jenis&&'Jenis: '+jenis].filter(Boolean).join(' | ');
-            body+='<Placemark><name>'+esc(p.name||'Titik')+'</name>'+(desc?'<description>'+esc(desc)+'</description>':'')+'<Point><coordinates>'+lon+','+lat+'</coordinates></Point></Placemark>\n';
-        });
-        parts.push('titik');
-    }
-    if(kinds.lines&&counts.lines){body+=shapesKml({shapes:shapes.filter(s=>s.type==='line')})+'\n';parts.push('garis');}
-    if(kinds.polygons&&counts.polygons){body+=shapesKml({shapes:shapes.filter(s=>s.type==='polygon')})+'\n';parts.push('poligon');}
-    if(!parts.length)return alert('Tidak ada data untuk jenis yang dipilih.');
-    const xml='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>'+esc(md.name)+'</name>\n'+body+'</Document>\n</kml>\n';
-    saveFile(new Blob([xml],{type:'application/vnd.google-earth.kml+xml;charset=utf-8'}),safeName(md.name.replace(/\.[^.]+$/,''))+'_'+parts.join('-')+'.kml');
-    const skipped=KML_KINDS.filter(([k])=>kinds[k]&&!counts[k]).map(([,l])=>l);
-    showNotification('✅ KML diexport: '+parts.join(', ')+(skipped.length?' (tidak ada: '+skipped.join(', ').toLowerCase()+')':''),4500);
-}
-window.exportKml=exportKml;
 
 // ----- Cadangan -----
 async function readPhoto(id){
@@ -113,8 +60,8 @@ async function readPhoto(id){
     if(!url||url==='NEED_PERMISSION')return null;
     try{return await (await fetch(url)).blob();}finally{URL.revokeObjectURL(url);}
 }
-async function exportBackup(){
-    const md=getActiveMap();if(!md)return alert('Aktifkan peta terlebih dahulu.');
+async function exportBackup(mdArg){
+    const md=mdArg||getActiveMap();if(!md){alert('Aktifkan peta terlebih dahulu.');return false;}
     const zip=new JSZip(),files=[],photos={};
     const put=(path,data,role,compress)=>{
         zip.file(path,data,{compression:compress?'DEFLATE':'STORE'});
@@ -167,14 +114,15 @@ async function exportBackup(){
             '  sumber/        file peta asli (dan hasil konversi GeoPDF bila ada)',
             '  foto/          foto lapangan yang melekat pada peta',
             '',
-            'Untuk memulihkan: buka Kelola Titik > Import, lalu pilih file zip ini.',
+            'Untuk memulihkan: buka Map Features > Import, lalu pilih file zip ini.',
             'Jangan mengubah isi atau nama file di dalam zip.'
         ].join('\r\n'));
         const out=await zip.generateAsync({type:'blob',streamFiles:true},m=>showConversionProgress('Membuat zip',60+Math.round(m.percent*0.4)));
         saveFile(out,safeName(md.name.replace(/\.[^.]+$/,''))+'_backup_'+stamp()+'.zip');
         showConversionProgress('Backup',100);
         showNotification(missing?'⚠️ Backup selesai, '+missing+' foto tidak terbaca':'✅ Backup selesai ('+Math.round(out.size/1048576*10)/10+' MB)',5000);
-    }catch(e){console.error(e);alert('Backup gagal: '+e.message);}
+        return true;
+    }catch(e){console.error(e);alert('Backup gagal: '+e.message);return false;}
 }
 window.exportBackup=exportBackup;
 

@@ -40,6 +40,69 @@ window.openFeatureInfo=function(layer,f,latlng){
     popup.openOn(map);
 };
 
+// ----- Salin objek peta ke Map Features (peta asli tidak berubah) -----
+function pointInRing(pt,ring){
+    let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [xi,yi]=ring[i],[xj,yj]=ring[j];
+        if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)inside=!inside;
+    }
+    return inside;
+}
+function ringsOf(f){
+    let start=0;
+    return Array.from(f.ends,end=>{const r=[];for(let i=start;i<end;i+=2){const p=unproject(f.xy[i],f.xy[i+1]);r.push([p.lng,p.lat]);}start=end;return r;});
+}
+window.copyToFeatures=async function(layer,f){
+    const md=mapCollection.find(m=>m.id===layer.mapId);if(!md)return;
+    const s=layer.styleOf(f),note=fieldText(f)||'',now=new Date().toISOString();
+    const base=f.name||(f.type===0?'Titik':f.type===1?'Garis':'Poligon');
+    let text;
+    if(f.type===0){
+        const p=unproject(f.xy[0],f.xy[1]),props={name:base,note,timestamp:now};
+        if(s.icon&&POINT_TYPES[s.icon])props.pointType=s.icon;
+        md.geojson=md.geojson||{type:'FeatureCollection',features:[]};
+        md.geojson.features.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:props});
+        text='titik';
+    }else{
+        let parts=ringsOf(f),holes=0;
+        if(f.type===1)parts=parts.filter(r=>r.length>=2);
+        else{
+            const all=parts;
+            parts=all.filter((r,i)=>!all.some((o,j)=>j!==i&&pointInRing(r[0],o)));   // cincin di dalam cincin lain = lubang
+            holes=all.length-parts.length;
+            parts=parts.map(r=>{const a=r[0],b=r[r.length-1];return a[0]===b[0]&&a[1]===b[1]?r.slice(0,-1):r;}).filter(r=>r.length>=3);
+        }
+        if(!parts.length)return showNotification('⚠️ Tidak ada bentuk yang bisa disalin',3000);
+        const style={color:s.color,weight:s.weight,opacity:s.stroke===false?0:s.opacity,fillColor:s.fillColor||s.color,fillOpacity:f.type===2&&s.fill!==false?s.fillOpacity:0};
+        md.shapes=md.shapes||[];
+        parts.forEach((coords,i)=>md.shapes.push({type:f.type===1?'line':'polygon',name:base+(parts.length>1?' ('+(i+1)+'/'+parts.length+')':''),note,created:now,coords,style:Object.assign({},style)}));
+        text=(f.type===1?'garis':'poligon')+(parts.length>1?' ('+parts.length+' bagian)':'')+(holes?' — '+holes+' lubang tidak ikut disalin':'');
+    }
+    try{await saveMapToDB(md);}catch(e){return alert('Gagal menyalin: '+e.message);}
+    refreshActivePointsLayer();renderPointsView();
+    showNotification('📋 Disalin ke Map Features ('+md.name.replace(/\.[^/.]+$/,'')+'): '+text,4500);
+};
+
+// Poligon: tombol salin di jendela gaya bawaan
+(function(){
+    const modalEl=document.getElementById('polygon-style-modal'),actions=modalEl&&modalEl.querySelector('.polygon-style-actions');
+    if(!actions)return;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='add-btn';btn.id='polygon-copy-btn';btn.textContent='📋 Salin ke Features';
+    btn.onclick=()=>{
+        const t=polygonStyleTarget;if(!t||!t.layer._srcFeature)return;
+        const {_srcLayer:layer,_srcFeature:f}=t.layer;
+        closePolygonStyleModal();copyToFeatures(layer,f);
+    };
+    actions.prepend(btn);
+    const baseOpen=window.openPolygonStyleModal;
+    window.openPolygonStyleModal=function(layer){
+        baseOpen.apply(this,arguments);
+        btn.style.display=layer&&layer._srcFeature?'':'none';
+    };
+})();
+
 // ----- Jendela gaya -----
 const modal=document.createElement('div');
 modal.className='modal-overlay';modal.style.zIndex=3150;
@@ -50,6 +113,7 @@ modal.innerHTML='<div class="modal-content shape-form"><div class="modal-header"
 '<div class="fs-scope"><span class="setting-label">Terapkan ke:</span>'+
 '<label class="fs-radio"><input type="radio" name="fs-scope" value="one" checked><span id="fs-one"></span></label>'+
 '<label class="fs-radio"><input type="radio" name="fs-scope" value="all"><span id="fs-all"></span></label></div>'+
+'<button class="action-btn" id="fs-copy" style="width:100%">📋 Salin ke Map Features</button>'+
 '<div class="sh-buttons"><button class="action-btn" id="fs-cancel">Batal</button><button class="add-btn" id="fs-save">Simpan</button></div></div>';
 document.body.appendChild(modal);
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.fs-radio{flex-direction:row!important;align-items:center;gap:8px}.fs-radio input{margin:0}.fs-scope{display:flex;flex-direction:column;gap:4px}'}));
@@ -83,6 +147,7 @@ function openStyleModal(layer,md,f,at){
 $('width').oninput=()=>{$('width-val').textContent=$('width').value+' px';};
 const close=()=>{modal.classList.remove('active');ctx=null;};
 $('cancel').onclick=close;
+$('copy').onclick=()=>{const {layer,f}=ctx;close();copyToFeatures(layer,f);};
 $('save').onclick=async()=>{
     const {layer,md,f}=ctx,kind=kindOf(f);
     const style=kind==='point'?{icon:ctx.icon||null}:{stroke:true,color:$('color').value,opacity:1,weight:+$('width').value};

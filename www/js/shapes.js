@@ -208,19 +208,45 @@ window.createPointsLayer=function(md){
     });
     return group;
 };
-// Daftar di Kelola Titik
+// Pindah ke peta lain / hapus, sama seperti pada titik
+async function moveShape(md,s){
+    if(editState)return showNotification('ℹ️ Selesaikan edit bentuk dulu',2500);
+    const others=mapCollection.filter(m=>m.isActive&&m.id!==md.id);
+    if(!others.length)return alert('Tidak ada peta lain yang terbuka. ON-kan dulu peta tujuannya.');
+    const menu=others.map((m,j)=>(j+1)+'. '+m.name.replace(/\.[^/.]+$/,'')).join('\n');
+    const p=prompt('Pindahkan "'+s.name+'" ke peta:\n\n'+menu+'\n\nKetik nomornya:','1');
+    if(p===null)return;
+    const idx=parseInt(p)-1;
+    if(isNaN(idx)||idx<0||idx>=others.length)return alert('Nomor tidak valid.');
+    const target=others[idx];
+    (target.shapes=target.shapes||[]).push(s);
+    md.shapes.splice(md.shapes.indexOf(s),1);
+    await saveMapToDB(target);await saveMapToDB(md);
+    redraw();renderLibraryContent();
+    showNotification('📤 "'+s.name+'" dipindah ke '+target.name.replace(/\.[^/.]+$/,''));
+}
+async function deleteShape(md,s){
+    if(editState)return showNotification('ℹ️ Selesaikan edit bentuk dulu',2500);
+    if(!confirm('Hapus "'+s.name+'"?'))return;
+    md.shapes.splice(md.shapes.indexOf(s),1);
+    await saveMapToDB(md);redraw();
+    showNotification('🗑️ "'+s.name+'" dihapus');
+}
+// Daftar di Map Features
 const baseList=window.renderPointsView;
 window.renderPointsView=function(){
     baseList();
     const md=getActiveMap(),box=document.getElementById('points-list-container');
     (md?.shapes||[]).forEach(s=>{
         const row=document.createElement('div');row.className='point-item';
-        row.innerHTML='<div class="point-thumb point-thumb-empty">'+(s.type==='polygon'?'⬟':'〰️')+'</div><div class="point-info"><span class="point-name"></span><span class="point-coords"></span></div><div class="point-actions"><button title="Edit">✏️</button><button title="Lokasi">📍</button></div>';
+        row.innerHTML='<div class="point-thumb point-thumb-empty">'+(s.type==='polygon'?'⬟':'〰️')+'</div><div class="point-info"><span class="point-name"></span><span class="point-coords"></span></div><div class="point-actions"><button title="Edit">✏️</button><button title="Lokasi">📍</button><button title="Pindah ke peta lain">📤</button><button class="btn-delete-point" title="Hapus">✕</button></div>';
         row.querySelector('.point-thumb').style.color=s.style.color;
         row.querySelector('.point-name').textContent=s.name;
         row.querySelector('.point-coords').textContent=summary(s)+(s.note?' • '+s.note:'');
-        const [edit,go]=row.querySelectorAll('button');
+        const [edit,go,move,del]=row.querySelectorAll('button');
         edit.onclick=()=>openShape(md,s);
+        move.onclick=()=>moveShape(md,s);
+        del.onclick=()=>deleteShape(md,s);
         go.onclick=()=>{goToMapView();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.latLngBounds(latlngs(s)),{padding:[40,40],maxZoom:19});},300);};
         box.appendChild(row);
     });
