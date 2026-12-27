@@ -53,8 +53,33 @@ function ringsOf(f){
     let start=0;
     return Array.from(f.ends,end=>{const r=[];for(let i=start;i<end;i+=2){const p=unproject(f.xy[i],f.xy[i+1]);r.push([p.lng,p.lat]);}start=end;return r;});
 }
+// Pilih peta tujuan (standar: peta asal). Hanya satu peta: langsung tanpa bertanya.
+const copyDlg=document.createElement('div');
+copyDlg.className='modal-overlay';copyDlg.style.zIndex=3200;
+copyDlg.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Salin ke Map Features</span></div><small>Pilih peta tujuan. Peta asli tidak berubah.</small><div id="cp-list"></div>'+
+'<div class="sh-buttons"><button class="action-btn" id="cp-cancel">Batal</button><button class="add-btn" id="cp-ok">Salin</button></div></div>';
+document.body.appendChild(copyDlg);
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'#cp-list{display:flex;flex-direction:column;max-height:50vh;overflow-y:auto}.cp-row{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #eee}.cp-row input{margin:0}.cp-row small{color:#777}'}));
+function pickCopyTarget(source){
+    if(mapCollection.length<2)return Promise.resolve(source);
+    const list=copyDlg.querySelector('#cp-list');list.innerHTML='';
+    [source,...mapCollection.filter(m=>m!==source)].forEach(m=>{
+        const row=document.createElement('label');row.className='cp-row';
+        row.innerHTML='<input type="radio" name="cp-map"><span></span>';
+        const input=row.querySelector('input');input.value=m.id;input.checked=m===source;
+        row.querySelector('span').textContent=m.name.replace(/\.[^/.]+$/,'')+(m===source?' (peta asal)':'')+(m.isActive?'':' • tidak aktif');
+        list.appendChild(row);
+    });
+    copyDlg.classList.add('active');
+    return new Promise(resolve=>{
+        const done=v=>{copyDlg.classList.remove('active');resolve(v);};
+        copyDlg.querySelector('#cp-ok').onclick=()=>{const id=copyDlg.querySelector('input[name=cp-map]:checked').value;done(mapCollection.find(m=>m.id===id)||null);};
+        copyDlg.querySelector('#cp-cancel').onclick=()=>done(null);
+    });
+}
 window.copyToFeatures=async function(layer,f){
-    const md=mapCollection.find(m=>m.id===layer.mapId);if(!md)return;
+    const source=mapCollection.find(m=>m.id===layer.mapId);if(!source)return;
+    const md=await pickCopyTarget(source);if(!md)return;
     const s=layer.styleOf(f),note=fieldText(f)||'',now=new Date().toISOString();
     const base=f.name||(f.type===0?'Titik':f.type===1?'Garis':'Poligon');
     let text;

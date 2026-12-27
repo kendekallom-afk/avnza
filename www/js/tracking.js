@@ -50,6 +50,10 @@ window.acceptTrackPoint=function(lat,lng,acc,t){
     if(!document.hidden){ensureTrackPolyline();redrawTrackLine();updateTrackUI();}
     return true;
 };
+window.ensureTrackPolyline=function(){
+    if(trackPolyline||!map)return;
+    trackPolyline=L.polyline([],{color:'#ef4444',weight:4,opacity:0.9,lineJoin:'round',lineCap:'round',interactive:false,pane:featuresPane()}).addTo(map);
+};
 window.redrawTrackLine=function(){
     if(!trackPolyline)return;
     const lines=[];

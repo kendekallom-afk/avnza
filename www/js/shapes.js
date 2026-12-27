@@ -26,6 +26,14 @@ modal.innerHTML='<div class="modal-content shape-form"><div class="modal-header"
 document.body.appendChild(modal);
 const $=id=>modal.querySelector('#sh-'+id);
 let editing=null,editState=null,editingShape=null;
+// Pane di atas peta PDF (z 450) dan di wadah yang sama dengan overlayPane, supaya ikut berputar bersama peta
+window.featuresPane=function(){
+    if(!map.getPane('featuresPane')){
+        const pane=map.createPane('featuresPane',map.getPane('overlayPane').parentNode);
+        pane.style.zIndex=450;
+    }
+    return 'featuresPane';
+};
 const syncFill=()=>{modal.querySelector('.sh-fill').style.display=$('type').value==='polygon'?'':'none';$('info').textContent=summary(Object.assign({},editing.shape,{type:$('type').value}));};
 function openShape(md,shape,isNew){
     if(editState)return showNotification('ℹ️ Selesaikan edit bentuk dulu',2500);
@@ -152,7 +160,7 @@ function startEdit(md,shape){
     if(editState)return;
     goToMapView();
     editingShape=shape;refreshActivePointsLayer();
-    const layer=(shape.type==='polygon'?L.polygon:L.polyline)(latlngs(shape),Object.assign({interactive:false},shape.style)).addTo(map);
+    const layer=(shape.type==='polygon'?L.polygon:L.polyline)(latlngs(shape),Object.assign({interactive:false,pane:featuresPane()},shape.style)).addTo(map);
     editState={md,shape,coords:shape.coords.map(c=>c.slice()),orig:shape.coords.length,undo:[],layer,handles:L.layerGroup().addTo(map)};
     bar.classList.add('active');
     rebuild();
@@ -202,7 +210,7 @@ window.createPointsLayer=function(md){
     const group=basePoints(md);
     (md.shapes||[]).forEach(s=>{
         if(s===editingShape)return;            // sedang diedit: digambar oleh mode edit
-        const layer=(s.type==='polygon'?L.polygon:L.polyline)(latlngs(s),Object.assign({bubblingMouseEvents:false},s.style));
+        const layer=(s.type==='polygon'?L.polygon:L.polyline)(latlngs(s),Object.assign({bubblingMouseEvents:false,pane:featuresPane()},s.style));
         layer.on('click',()=>{if(!measureActive)openShape(md,s);});
         group.addLayer(layer);
     });

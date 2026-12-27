@@ -147,10 +147,8 @@ document.getElementById('library-content').addEventListener('click',e=>{
     const row=e.target.closest('.file-item[data-id]');
     if(!row||e.target.closest('button'))return;
     const id=row.dataset.id;
-    if(activeLayers[id]){
-        const md=mapCollection.find(m=>m.id===id);
-        if(confirm('Lepas "'+(md?md.name:'peta ini')+'" dari Layers?\n\nData peta tidak dihapus, hanya disembunyikan dari peta.'))deactivateMap(id);
-    }else activateMap(id);
+    if(activeLayers[id])deactivateMap(id);       // klik lagi = lepas dari Layers, tanpa peringatan
+    else activateMap(id);
 });
 async function dropFromLibrary(id,index){
     const above=stack().filter(x=>x!==id)[index];       // layer yang akan berada tepat di bawahnya
@@ -207,31 +205,38 @@ async function dropFromLibrary(id,index){
 // ----- Hapus peta: konfirmasi dua langkah, dengan pilihan backup -----
 const backupDlg=document.createElement('div');
 backupDlg.className='modal-overlay';backupDlg.style.zIndex=3300;
-backupDlg.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Backup sebelum menghapus?</span></div>'+
+backupDlg.innerHTML='<div class="modal-content shape-form"><div class="modal-header"><span>Hapus peta</span></div>'+
 '<small id="bk-text"></small>'+
-'<div class="sh-buttons" style="flex-direction:column;align-items:stretch">'+
-'<button class="add-btn" id="bk-yes">Ya, backup lalu hapus</button>'+
-'<button class="remove-btn" id="bk-no">Tidak, hapus tanpa backup</button>'+
-'<button class="action-btn" id="bk-cancel">Batal, jangan hapus</button></div></div>';
+'<label class="bk-row"><input type="radio" name="bk-choice" value="backup" checked><span>Backup lalu hapus</span></label>'+
+'<label class="bk-row"><input type="radio" name="bk-choice" value="nobackup"><span>Hapus tanpa backup</span></label>'+
+'<div class="sh-buttons"><button class="action-btn" id="bk-cancel">Batal</button><button class="remove-btn" id="bk-ok">Hapus</button></div></div>';
 document.body.appendChild(backupDlg);
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.bk-row{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:6px 2px}.bk-row input{margin:0}'}));
 function askBackup(name){
-    backupDlg.querySelector('#bk-text').textContent='Peta "'+name+'" akan dihapus bersama seluruh datanya. Simpan cadangan (zip) dulu agar bisa dipulihkan lewat Import?';
+    backupDlg.querySelector('#bk-text').textContent='Peta "'+name+'" akan dihapus bersama seluruh datanya. Pilih cara menghapus:';
+    backupDlg.querySelector('input[value=backup]').checked=true;                 // standar: backup dulu
     backupDlg.classList.add('active');
     return new Promise(resolve=>{
         const done=v=>{backupDlg.classList.remove('active');resolve(v);};
-        backupDlg.querySelector('#bk-yes').onclick=()=>done('backup');
-        backupDlg.querySelector('#bk-no').onclick=()=>done('nobackup');
+        backupDlg.querySelector('#bk-ok').onclick=()=>done(backupDlg.querySelector('input[name=bk-choice]:checked').value);
         backupDlg.querySelector('#bk-cancel').onclick=()=>done('cancel');
     });
 }
+const hasFeatures=md=>((md.geojson&&md.geojson.features&&md.geojson.features.length)||0)+((md.shapes&&md.shapes.length)||0)>0;
 window.confirmDeleteMap=async function(id){
     const md=mapCollection.find(m=>m.id===id);if(!md)return;
-    if(!confirm('Yakin akan menghapus peta "'+md.name+'" beserta SELURUH datanya (titik, garis, poligon, jejak, dan foto)?\n\nTindakan ini tidak bisa dibatalkan.'))return;
-    const choice=await askBackup(md.name);
-    if(choice==='cancel')return showNotification('Penghapusan dibatalkan',2500);
-    if(choice==='backup'){
-        const ok=window.exportBackup?await exportBackup(md):false;
-        if(!ok)return alert('Backup gagal, jadi peta tidak dihapus.');
+    const withData=hasFeatures(md);
+    // Peta tanpa features: cukup satu pertanyaan, tanpa tawaran backup
+    if(!confirm(withData
+        ?'Yakin akan menghapus peta "'+md.name+'" beserta SELURUH datanya (titik, garis, poligon, jejak, dan foto)?\n\nTindakan ini tidak bisa dibatalkan.'
+        :'Hapus peta "'+md.name+'"?\n\nTindakan ini tidak bisa dibatalkan.'))return;
+    if(withData){
+        const choice=await askBackup(md.name);
+        if(choice==='cancel')return showNotification('Penghapusan dibatalkan',2500);
+        if(choice==='backup'){
+            const ok=window.exportBackup?await exportBackup(md):false;
+            if(!ok)return alert('Backup gagal, jadi peta tidak dihapus.');
+        }
     }
     const ask=window.confirm;window.confirm=()=>true;        // pertanyaan sudah dijawab di atas
     try{await deleteMap(id);}finally{window.confirm=ask;}
