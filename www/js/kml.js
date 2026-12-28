@@ -166,6 +166,7 @@ const baseInit=window.onload;
 window.onload=function(){
     baseInit.apply(this,arguments);
     map.on('click',e=>{
+        if(window.suppressPolygonPopup)return;
         if(measureActive)return;
         // Ambil urutan dari tab Layers (atas = paling depan)
         const ordered=(typeof getLayerStack==='function'?getLayerStack():Object.keys(activeLayers))

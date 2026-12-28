@@ -81,8 +81,8 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
   position:fixed;
   left:8px;
   right:8px;
-  bottom:calc(78px + env(safe-area-inset-bottom, 0px));
-  z-index:1200;
+  bottom:calc(13px + env(safe-area-inset-bottom, 0px));
+  z-index:1300;
   background:rgba(0,0,0,.88);
   color:#fff;
   border-radius:10px;
@@ -98,7 +98,7 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 `}));
 const bar=document.createElement('div');bar.className='shape-edit-bar';
 bar.innerHTML='<div class="se-info"></div><small>Seret titik besar • ketuk titik kecil untuk menambah • ketuk titik besar untuk menghapus</small><div class="se-btns"><button id="se-undo">↩ Urungkan</button><button id="se-cancel">Batal</button><button id="se-done" class="main">Selesai</button></div>';
-document.getElementById('map-view').appendChild(bar);
+document.body.appendChild(bar);
 const ll=c=>L.latLng(c[1],c[0]);
 function refreshBar(){
     const s=Object.assign({},editState.shape,{coords:editState.coords});

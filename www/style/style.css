@@ -546,6 +546,6 @@ body.in-layers-view .toolbar.topbar, body.in-points-view .toolbar.topbar { justi
   left: 8px !important;
   right: 8px !important;
   bottom: calc(13px + env(safe-area-inset-bottom, 0px)) !important;
-  z-index: 1200 !important;
+  z-index: 1300 !important;
 }
 #btn-location {margin-bottom: 15px;}

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v20';
+const CACHE_VERSION = 'v21';
 const APP_CACHE_PREFIX = 'mmaps-app-';
 const APP_CACHE = APP_CACHE_PREFIX + CACHE_VERSION;
 const SHARE_CACHE = 'shared-files';

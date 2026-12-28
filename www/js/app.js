@@ -190,6 +190,11 @@ async function deletePhotoQuiet(photoId){if(!photoId)return;try{await deletePhot
 // ===== MAP INIT =====
 function initMap(){
     map = L.map('map', { zoomControl: false, maxZoom: 22, rotate: true, touchRotate: true }).setView([-2.66491, 118.85193], 15);
+    window.suppressPolygonPopup = false;
+    map.on('popupclose', function () {
+        window.suppressPolygonPopup = true;
+        setTimeout(function () { window.suppressPolygonPopup = false; }, 50);
+    });
     const mapRightControls = document.getElementById('map-right-controls');
     if (mapRightControls) {
         L.DomEvent.disableClickPropagation(mapRightControls);
@@ -2289,6 +2294,7 @@ function calculatePolygonAreaHectares(layer){
 }
 
 function openPolygonInfoPopup(latlng,layer,mapData,styleKey,name,placemark){
+    if(window.suppressPolygonPopup)return;
     const content=document.createElement('div');
     content.className='polygon-info-popup';
 
