@@ -201,6 +201,21 @@ function initMap(){
     map.on('rotate', function() { applyHeadingRotation(); updateMeasureDotPositions(); });
     map.on('move', function(){ updateReticleCoordinates(); updateMeasureDotPositions(); });
     map.on('zoom zoomend', updateMeasureDotPositions);
+    // Tutup opacity panel saat klik di luar atau saat peta digeser
+document.addEventListener('pointerdown', function (e) {
+    const ctrl = document.getElementById('opacity-control');
+    if (!ctrl) return;
+    if (!ctrl.classList.contains('collapsed') && !ctrl.contains(e.target)) {
+        ctrl.classList.add('collapsed');
+    }
+}, true);
+
+map.on('movestart zoomstart', function () {
+    const ctrl = document.getElementById('opacity-control');
+    if (ctrl && !ctrl.classList.contains('collapsed')) {
+        ctrl.classList.add('collapsed');
+    }
+});
     updateReticleCoordinates();
     //setBasemap('osm');
     loadAllMapsFromDB().then(checkSharedFile).catch(err=>{

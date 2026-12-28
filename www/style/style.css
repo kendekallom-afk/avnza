@@ -114,12 +114,12 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: ro
 }
 
 /* ===== CROSSHAIR ===== */
-.crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; pointer-events: none; z-index: 500; }
+.crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; pointer-events: none; z-index: 2000; }
 .crosshair::before, .crosshair::after { content: ""; position: absolute; background: #dc2626; box-shadow: 0 0 2px #fff; }
 .crosshair::before { top: 16px; left: 0; right: 0; height: 2px; }
 .crosshair::after { top: 0; bottom: 0; left: 16px; width: 2px; }
-.crosshair-center { position: absolute; top: 12px; left: 12px; width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: #dc2626; box-shadow: 0 0 2px #0f172a; }
-.crosshair-distance { position: absolute; top: calc(50% + 21px); left: 50%; transform: translateX(-50%); z-index: 501; padding: 1px 4px; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; -webkit-text-stroke: 0.6px #991b1b; paint-order: stroke fill; text-shadow: 0 0 2px #991b1b, 0 0 4px #991b1b; pointer-events: none; }
+.crosshair-center { position: absolute; top: 12px; left: 12px; width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: #dc2626; box-shadow: 0 0 2px #0f172a;z-index: 2001; }
+.crosshair-distance { position: absolute; top: calc(50% + 21px); left: 50%; transform: translateX(-50%); z-index: 2001; padding: 1px 4px; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; -webkit-text-stroke: 0.6px #991b1b; paint-order: stroke fill; text-shadow: 0 0 2px #991b1b, 0 0 4px #991b1b; pointer-events: none; }
 
 /* ===== MEASURE DOTS & SVG ===== */
 .measure-dot {
@@ -364,7 +364,14 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: ro
 .polygon-info-leaflet-popup .leaflet-popup-content { margin: 0; }
 .polygon-info-popup { position: relative; min-width: 220px; max-width: min(320px, 70vw); padding: 18px 10px 10px; cursor: pointer; color: #333; }
 .polygon-info-filename { display: block; padding-right: 20px; font-size: 14px; overflow-wrap: anywhere; }
-.polygon-info-details { display: flex; align-items: flex-start; gap: 10px; margin-top: 7px; font-size: 12px; }
+.polygon-info-details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-top: 7px;
+    font-size: 12px;
+}
 .polygon-info-area { flex-shrink: 0; color: #555; }
 .polygon-info-fields { min-width: 0; color: #666; overflow-wrap: anywhere; }
 .polygon-info-close { position: absolute; top: -1px; right: 0; width: 22px; height: 22px; border: 0; background: transparent; color: #666; font-size: 20px; line-height: 20px; cursor: pointer; }
@@ -375,16 +382,16 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: ro
 .map-right-controls button:active { background: rgba(0,0,0,0.9); }
 .map-right-controls button:not(.tool-btn) { font-size: 28px; font-weight: 500; line-height: 1; }
 .map-right-controls .tool-btn svg.icon { width: 24px; height: 24px; }
-.opacity-control { position: absolute; bottom: 50px; left: 12px; right: auto; z-index: 1000; background-color: rgba(0,0,0,0.75); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; user-select: none; }
+.opacity-control { position: absolute; bottom: 50px; left: 12px; right: auto; z-index: 1000; background-color: rgba(0,0,0,0.75); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 44px; user-select: none; }
 .active-layers-overlay {position: absolute;top: 6px;left: 12px;right: 12px;z-index: 900;display: none;flex-direction: row;justify-content: flex-end;align-items: center;gap: 6px;overflow-x: auto;pointer-events: auto;}
 .active-layer-chip { background:transparent; color: #000; font-size: 12px; font-weight:600; line-height: 1.3;-webkit-text-stroke: 3px white;paint-order: stroke fill;padding: 2px 6px; border-radius: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
 .active-layer-chip:active { opacity: 0.7; background-color: rgba(93,131,158,0.85); }
 .opacity-control.collapsed .opacity-panel { display: none; }
 .opacity-toggle-btn { background: none; border: none; color: #fff; cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 4px; display: flex; align-items: center; justify-content: center; }
 .opacity-toggle-btn:active { opacity: 0.7; }
-.opacity-panel { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; }
+.opacity-panel { display: flex; flex-direction: row; align-items: center; gap: 4px; padding-top: 2px; }
 .opacity-panel label { font-size: 10px; color: #ccc; white-space: nowrap; }
-.opacity-panel input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 28px; height: 100px; margin: 0; cursor: pointer; accent-color: #5d839e; }
+.opacity-panel input[type="range"] { writing-mode: horizontal-tb; direction: ltr; width: 135px; height: auto; margin: 0; cursor: pointer; accent-color: #5d839e; }
 .opacity-value { font-size: 12px; font-weight: 600; font-family: monospace; color: #fff; }
 
 /* ===== UPLOAD & GEO SELECT ===== */
@@ -534,3 +541,11 @@ body.in-layers-view .toolbar.topbar, body.in-points-view .toolbar.topbar { justi
 .map-right-controls .tools-popup { top: auto !important; bottom: 100%; right: 0; margin: 0 0 10px 0; animation: tools-up 0.2s ease-out; }
 @keyframes tools-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .opacity-control { bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important; left: 12px !important; }
+.shape-edit-bar {
+  position: fixed !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: calc(13px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 1200 !important;
+}
+#btn-location {margin-bottom: 15px;}

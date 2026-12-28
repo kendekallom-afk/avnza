@@ -76,7 +76,20 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 .shape-handle{background:none;border:none}
 .shape-handle .vx{width:18px;height:18px;margin:6px;box-sizing:border-box;border-radius:50%;background:#fff;border:4px solid #7c3aed;box-shadow:0 1px 4px rgba(0,0,0,.6);cursor:grab}
 .shape-handle .mx{width:12px;height:12px;margin:9px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.75);border:2px solid #444}
-.shape-edit-bar{display:none;position:absolute;left:8px;right:8px;bottom:12px;z-index:1100;background:rgba(0,0,0,.88);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px}
+.shape-edit-bar{
+  display:none;
+  position:fixed;
+  left:8px;
+  right:8px;
+  bottom:calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index:1200;
+  background:rgba(0,0,0,.88);
+  color:#fff;
+  border-radius:10px;
+  padding:8px 10px;
+  font-size:13px;
+  box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
 .shape-edit-bar.active{display:block}
 .shape-edit-bar small{display:block;opacity:.65;margin-top:2px}
 .shape-edit-bar .se-btns{display:flex;gap:8px;margin-top:8px}
