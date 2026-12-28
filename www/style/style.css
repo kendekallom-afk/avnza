@@ -3,7 +3,7 @@
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #dcdcdc; display: flex; flex-direction: column; }
-svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; flex-shrink: 0; }
+svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; display: block; flex-shrink: 0; }
 .top-bar { height: 20px; background-color: #5d839e; width: 100%; flex-shrink: 0; }
 
 /* ===== LOADING SCREEN mMaps ===== */
@@ -371,7 +371,7 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: ro
 
 /* ===== MAP CONTROLS ===== */
 .map-right-controls { position: absolute; top: 40%; right: 12px; z-index: 1000; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.map-right-controls button { appearance: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 1px solid rgba(255,255,255,0.45); border-radius: 10px; background: rgba(0,0,0,0.75); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.4); cursor: pointer; }
+.map-right-controls button { appearance: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 0 solid rgba(255,255,255,0.45); border-radius: 10px; background: rgba(0,0,0,0.2); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.4); cursor: pointer; }
 .map-right-controls button:active { background: rgba(0,0,0,0.9); }
 .map-right-controls button:not(.tool-btn) { font-size: 28px; font-weight: 500; line-height: 1; }
 .map-right-controls .tool-btn svg.icon { width: 24px; height: 24px; }
@@ -503,3 +503,34 @@ body.in-points-view .toolbar .tool-btn {
 .layer-row, #library-file-list .file-item { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .layer-row, #library-file-list .file-item { cursor: grab; }
 .file-item.pressing { background-color: #cfe0ee; transform: scale(1.01); }
+
+/* ===== REDESIGN: bar atas tipis, tab bawah melayang, kontrol peta di kanan ===== */
+:root { --accent: #ff8a1f; --edge: 12px; }
+.toolbar.topbar { min-height: 40px; height: auto; padding: calc(env(safe-area-inset-top, 0px) + 4px) 12px 4px; justify-content: space-between; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+body.in-layers-view .toolbar.topbar, body.in-points-view .toolbar.topbar { justify-content: space-between !important; }
+#legacy-nav { display: none !important; }
+.toolbar.topbar #coords-display { align-items: flex-start !important; padding: 0 !important; gap: 0 !important; font-size: 12.5px !important; line-height: 1.25 !important; text-align: left !important; position: relative; cursor: pointer; }
+.toolbar.topbar #coords-display[style*="flex"]::after { content: "▾"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); font-size: 11px; color: rgba(255,255,255,0.55); }
+.toolbar.topbar #gps-overlay { position: static !important; visibility: visible !important; margin-left: auto; padding: 4px 0 4px 8px !important; min-height: 0; font-size: 12px; background: transparent; }
+.toolbar.topbar #gps-overlay #gps-icon, .toolbar.topbar #gps-overlay #gps-status, .toolbar.topbar #gps-overlay #gps-accuracy { text-shadow: none !important; }
+.toolbar.topbar #gps-overlay #gps-accuracy { color: #d0d0d0 !important; }
+.view { height: auto !important; flex: 1 1 0; min-height: 0; }
+
+/* Tab bawah: melayang, transparan sekitar 70% */
+#bottom-nav { position: fixed; left: var(--edge); bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px)); z-index: 1100; display: flex; gap: 2px; padding: 6px; border-radius: 22px; background: rgba(30,30,30,0.70); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+#bottom-nav button { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #ffffff; width: 72px; height: 54px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; font: 500 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; letter-spacing: 0.2px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease; }
+#bottom-nav button svg.icon { width: 24px; height: 24px; }
+#bottom-nav button:active { transform: scale(0.95); }
+#map-view.active ~ #bottom-nav #nav-map, #layers-view.active ~ #bottom-nav #nav-layers, #points-view.active ~ #bottom-nav #nav-points { color: var(--accent); background: rgba(255,138,31,0.16); }
+
+/* Isi layar bawah tidak tertutup tab */
+.library-content, .points-list-container { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+.custom-notification { bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; max-width: calc(100vw - 32px); text-align: center; }
+
+/* Kontrol peta di kanan bawah: titik, GPS, zoom, alat */
+.map-right-controls { top: auto !important; bottom: calc(25px + env(safe-area-inset-bottom, 0px)); right: 12px; gap: 10px; }
+#btn-pin { width: 56px !important; height: 56px !important; border-radius: 50% !important; background: var(--accent) !important; border-color: rgba(255,255,255,0.75) !important; box-shadow: 0 4px 14px rgba(255,138,31,0.45); }
+#btn-pin svg.icon { width: 28px !important; height: 28px !important; }
+.map-right-controls .tools-popup { top: auto !important; bottom: 100%; right: 0; margin: 0 0 10px 0; animation: tools-up 0.2s ease-out; }
+@keyframes tools-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.opacity-control { bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important; left: 12px !important; }
