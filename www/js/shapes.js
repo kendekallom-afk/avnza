@@ -58,7 +58,7 @@ async function commitForm(){
 }
 $('save').onclick=async()=>{
     const {md,isNew}=editing,next=await commitForm();if(!next)return;
-    if(isNew)clearMeasureAll();
+    if(isNew)closeMeasure();
     close();redraw();showNotification('✅ '+next.name+' tersimpan di '+md.name);
 };
 $('edit').onclick=async()=>{
@@ -206,7 +206,6 @@ save.textContent='💾 Simpan';save.className='sh-measure-save';save.style.displ
 document.getElementById('measure-clear-btn').before(save);
 const baseDisplay=window.updateMeasureDisplay;
 window.updateMeasureDisplay=function(){baseDisplay();save.style.display=measurePoints.length>=2?'':'none';};
-function clearMeasureAll(){clearMeasure();redrawMeasureShape();updateMeasureDisplay();}
 const baseClear=window.clearMeasure;
 window.clearMeasure=function(){baseClear();save.style.display='none';};
 save.onclick=e=>{

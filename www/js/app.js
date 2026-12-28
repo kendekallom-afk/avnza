@@ -10,6 +10,8 @@ let polygonStyleTarget=null;
 let selectedNotebookId = null;
 let editingPointIndex = null;
 let modalBackStatePushed = false;
+let suppressNextBackPopstate = false;
+let backExitRequestedUntil = 0;
 let pointThumbUrls = [];
 let accumulatedHeading = 0;
 let lastHeading = null;
@@ -894,17 +896,15 @@ function updateMeasureDotPositions() {
     redrawMeasureShape();
 }
 function closeMeasure() {
-    if (measureActive) {
-        measureActive = false;
-        const box = document.getElementById('measure-box');
-        if (box) box.style.display = 'none';
-        clearMeasure();
-        if (measureOverlay) { map.removeLayer(measureOverlay); measureOverlay = null; }
-        if (map && map.getContainer) map.getContainer().style.cursor = '';
-        ['measure-undo-btn','measure-clear-btn','measure-finish-btn','measure-dist-row','measure-area-row'].forEach(id=>{
-            const el=document.getElementById(id); if(el) el.style.display='none';
-        });
-    }
+    measureActive = false;
+    const box = document.getElementById('measure-box');
+    if (box) box.style.display = 'none';
+    clearMeasure();
+    if (measureOverlay) { map.removeLayer(measureOverlay); measureOverlay = null; }
+    if (map && map.getContainer) map.getContainer().style.cursor = '';
+    ['measure-undo-btn','measure-clear-btn','measure-finish-btn','measure-dist-row','measure-area-row'].forEach(id=>{
+        const el=document.getElementById(id); if(el) el.style.display='none';
+    });
 }
 function formatDist(meters) {
     if (meters >= 1000) return (meters / 1000).toFixed(2) + ' km';
@@ -1552,6 +1552,7 @@ function formatTanggal(d){
 function openPointEdit(i){
     const am=getActiveMap();if(!am)return;
     const f=am.geojson?.features[i];if(!f)return;
+    backExitRequestedUntil=0;
     editingPointIndex=i;
     document.getElementById('pe-name').value=f.properties?.name||'';
     document.getElementById('pe-note').value=f.properties?.note||'';
@@ -1572,7 +1573,7 @@ function closePointEdit(fromBackButton){
     document.getElementById('point-edit-modal').classList.remove('active');
     editingPointIndex=null;
     pePhotoRender++;clearPhotoUrls();
-    if(!fromBackButton&&modalBackStatePushed){modalBackStatePushed=false;history.back();}
+    if(!fromBackButton&&modalBackStatePushed){modalBackStatePushed=false;suppressNextBackPopstate=true;history.back();}
 }
 
 async function deletePointFromEditModal(){
@@ -2721,6 +2722,7 @@ function renderLibraryBasemaps(){
 function openAppSettings() {
     const modal = document.getElementById('settings-modal');
     if (modal) {
+        backExitRequestedUntil=0;
         modal.classList.add('active');
         applyPhotoStorageModeUI();
         if(!modalBackStatePushed){history.pushState({modal:'settings'},'');modalBackStatePushed=true;}
@@ -2733,7 +2735,7 @@ function openAppSettings() {
 
 function closeSettings(fromBackButton){
     document.getElementById('settings-modal').classList.remove('active');
-    if(!fromBackButton&&modalBackStatePushed){modalBackStatePushed=false;history.back();}
+    if(!fromBackButton&&modalBackStatePushed){modalBackStatePushed=false;suppressNextBackPopstate=true;history.back();}
 }
 
 async function savePhotoStorageMode(mode){
@@ -3136,13 +3138,124 @@ setTimeout(function () {
 }, 5000);
 
 // Back button handler
-window.addEventListener('popstate', function(){
-    modalBackStatePushed=false;
-    const pointOpen=document.getElementById('point-edit-modal').classList.contains('active');
-    const settingsOpen=document.getElementById('settings-modal').classList.contains('active');
-    if(pointOpen)closePointEdit(true);
-    else if(settingsOpen)closeSettings(true);
+function isBackOverlayVisible(el){
+    return !!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
+}
+function activeHistoryModal(){
+    if(document.getElementById('point-edit-modal').classList.contains('active'))return 'point-edit';
+    if(document.getElementById('settings-modal').classList.contains('active'))return 'settings';
+    return null;
+}
+function closeTopBackOverlay(){
+    const active=Array.from(document.querySelectorAll('.modal-overlay.active, .coord-sheet.active'));
+    active.sort((a,b)=>{
+        const za=parseInt(getComputedStyle(a).zIndex,10)||0,zb=parseInt(getComputedStyle(b).zIndex,10)||0;
+        if(za!==zb)return za-zb;
+        return a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;
+    });
+    const top=active[active.length-1];
+    if(top){
+        if(top.classList.contains('coord-sheet')){
+            top.querySelector('#coord-close')?.click();
+            return true;
+        }
+        switch(top.id){
+            case 'photo-lightbox':closePhotoLightbox();break;
+            case 'coord-edit-modal':closeCoordEditPopup();break;
+            case 'point-edit-modal':closePointEdit(true);break;
+            case 'settings-modal':closeSettings(true);break;
+            case 'coordinate-search-modal':closeCoordinateSearch();break;
+            case 'geopdf-select-modal':
+                cancelGeoSelection();
+                if(top.classList.contains('active'))top.classList.remove('active');
+                break;
+            case 'polygon-style-modal':closePolygonStyleModal();break;
+            default:{
+                const cancel=top.querySelector('#sh-cancel,#fs-cancel,#bm-cancel,#ex-cancel,#cp-cancel')||
+                    Array.from(top.querySelectorAll('button')).find(button=>/^(batal|cancel|tutup|close|×|✕|x)$/i.test(button.textContent.trim()));
+                if(cancel)cancel.click();
+                else{
+                    const closeButton=top.querySelector('.modal-close,button[aria-label="Tutup"],button[aria-label="Close"]');
+                    if(closeButton)closeButton.click();
+                    else top.classList.remove('active');
+                }
+            }
+        }
+        return true;
+    }
+
+    const tools=document.getElementById('tools-popup');
+    if(isBackOverlayVisible(tools)){closeWrenchPopup();return true;}
+    const leafletPopup=document.querySelector('.leaflet-popup');
+    if(leafletPopup&&leafletPopup.getClientRects().length){map.closePopup();return true;}
+
+    const shapeBar=document.querySelector('.shape-edit-bar.active');
+    if(shapeBar){shapeBar.querySelector('#se-cancel')?.click();return true;}
+
+    const trackBox=document.getElementById('track-box');
+    if(isBackOverlayVisible(trackBox)){closeTrackPanel();return true;}
+    const measureBox=document.getElementById('measure-box');
+    if(measureActive||isBackOverlayVisible(measureBox)){closeMeasure();return true;}
+    return false;
+}
+function pushBackGuard(){
+    history.pushState({mmapsBackGuard:true},'');
+}
+function handleNativeBack(){
+    if(closeTopBackOverlay()){
+        backExitRequestedUntil=0;
+        const modal=activeHistoryModal();
+        if(modal)modalBackStatePushed=true;
+        else if(modalBackStatePushed){
+            modalBackStatePushed=false;
+            suppressNextBackPopstate=true;
+            history.back();
+        }
+        return;
+    }
+    const now=Date.now();
+    if(now<backExitRequestedUntil){
+        backExitRequestedUntil=0;
+        const appPlugin=window.Capacitor?.Plugins?.App;
+        if(typeof appPlugin?.exitApp==='function')appPlugin.exitApp();
+        else history.back();
+        return;
+    }
+    backExitRequestedUntil=now+2000;
+    showNotification('Ketuk Back sekali lagi untuk menutup aplikasi',2000);
+}
+window.addEventListener('popstate',function(event){
+    if(suppressNextBackPopstate){suppressNextBackPopstate=false;return;}
+    if(closeTopBackOverlay()){
+        backExitRequestedUntil=0;
+        const modal=activeHistoryModal();
+        if(modal){
+            modalBackStatePushed=true;
+            history.pushState({modal:modal},'');
+        }else{
+            modalBackStatePushed=false;
+            if(!event.state?.mmapsBackGuard)pushBackGuard();
+        }
+        return;
+    }
+    if(event.state?.mmapsBackGuard){
+        backExitRequestedUntil=0;
+        pushBackGuard();
+        return;
+    }
+    const now=Date.now();
+    if(now<backExitRequestedUntil){
+        backExitRequestedUntil=0;
+        return;
+    }
+    backExitRequestedUntil=now+2000;
+    showNotification('Ketuk Back sekali lagi untuk menutup aplikasi',2000);
+    pushBackGuard();
 });
+if(!history.state?.mmapsBackGuard)pushBackGuard();
+const capacitorApp=window.Capacitor?.Plugins?.App;
+if(typeof capacitorApp?.addListener==='function')capacitorApp.addListener('backButton',handleNativeBack);
+document.addEventListener('backbutton',function(event){event.preventDefault();handleNativeBack();});
 
 // ===== EXPOSE FUNCTIONS TO GLOBAL (untuk onclick di HTML) =====
 window.centerToGPS = centerToGPS;
