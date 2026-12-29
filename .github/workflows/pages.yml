@@ -2,7 +2,7 @@ name: Deploy PWA ke GitHub Pages
 
 on:
   push:
-    branches: [gps-native, layers-view]
+    branches: [layers-view]
   workflow_dispatch:
 
 permissions:
