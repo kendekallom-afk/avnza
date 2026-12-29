@@ -139,7 +139,7 @@ window.setBasemap=async function(key){
             attribution:d.attribution||d.name,updateWhenZooming:false,updateWhenIdle:true,keepBuffer:2,detectRetina:false});
         if(activeLayers['basemap'])map.removeLayer(activeLayers['basemap'].layer);
         layer.addTo(map);
-        activeLayers['basemap']={name:d.name,layer,type:'basemap',icon:'icon-globe'};
+        activeLayers['basemap']={name:d.name,layer,type:'basemap',icon:'icon-globe',key};
         saveConfig('basemapKey',key).catch(()=>{});
         updateActiveLayersUI();
         if(d.kind==='pmtiles'&&d.bounds){                              // pindah ke area bila posisi sekarang di luar cakupan
@@ -227,36 +227,32 @@ q('save').onclick=async()=>{
     showNotification('✅ Basemap ditambahkan: '+name,3500);
 };
 
-// ---------- Daftar di tab Basemap ----------
+// ---------- Hapus basemap custom & render daftar ----------
+window.deleteCustomBasemap=async function(id){
+    const d=custom.find(x=>x.id===id);
+    if(!d)return;
+    if(!confirm('Hapus basemap "'+d.name+'"?'))return;
+    const wasActive=activeLayers['basemap']&&(activeLayers['basemap'].key===d.key||activeLayers['basemap'].name===d.name);
+    custom=custom.filter(x=>x.id!==d.id);delete BASEMAP_PROVIDERS[d.key];readers.delete(d.id);
+    await persist();if(d.kind==='pmtiles')await idbDelete('pmtiles:'+d.id).catch(()=>{});
+    if(wasActive)baseSet('osm');
+    if(typeof window.renderBasemaps==='function')window.renderBasemaps();
+};
+
 const baseRender=window.renderLibraryBasemaps;
 window.renderLibraryBasemaps=function(){
-    baseRender();
-    const c=document.getElementById('library-content');
-    c.insertAdjacentHTML('afterbegin','<div class="upload-btn-wrapper"><button class="add-btn" onclick="openBasemapDialog()">+ Tambah Basemap</button></div>');
-    c.querySelectorAll('.file-item').forEach(row=>{
-        const m=(row.querySelector('.add-btn')?.getAttribute('onclick')||'').match(/setBasemap\('([^']+)'\)/),d=m&&BASEMAP_PROVIDERS[m[1]]?.desc;
-        if(!d)return;
-        const note=document.createElement('span');note.className='bm-note';
-        note.textContent=(d.kind==='xyz'?'XYZ':'PMTiles')+' • z'+d.minZoom+'–'+d.maxNativeZoom+(d.fileSize?' • '+(d.fileSize/1048576).toFixed(1)+' MB':'');
-        row.querySelector('.file-name').after(note);
-        const del=document.createElement('button');del.className='delete-btn';del.title='Hapus basemap';
-        del.innerHTML='<svg class="icon" style="width:14px;height:14px;"><use href="#icon-trash"></use></svg>';
-        del.onclick=async()=>{
-            if(!confirm('Hapus basemap "'+d.name+'"?'))return;
-            const wasActive=activeLayers['basemap']&&activeLayers['basemap'].name===d.name;
-            custom=custom.filter(x=>x.id!==d.id);delete BASEMAP_PROVIDERS[d.key];readers.delete(d.id);
-            await persist();if(d.kind==='pmtiles')await idbDelete('pmtiles:'+d.id).catch(()=>{});
-            if(wasActive)baseSet('osm');
-            renderLibraryBasemaps();
-        };
-        row.appendChild(del);
-    });
+    if(typeof window.renderBasemaps==='function'){
+        window.renderBasemaps();
+        return;
+    }
+    if(baseRender)baseRender();
 };
 
 // ---------- Muat saat aplikasi dibuka ----------
 (async function init(){
     try{custom=(await getConfig('customBasemaps'))||[];}catch(e){return;}
     custom.forEach(register);
+    if(typeof window.renderBasemaps==='function')window.renderBasemaps();
     const saved=await getConfig('basemapKey').catch(()=>null);
     if(saved&&BASEMAP_PROVIDERS[saved]?.custom){
         const wait=setInterval(()=>{if(typeof map!=='undefined'&&map&&map._loaded!==undefined){clearInterval(wait);setBasemap(saved);}},200);

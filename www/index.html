@@ -54,6 +54,8 @@
 <symbol id="icon-trash" viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/><line x1="3" y1="6" x2="7" y2="6"/><line x1="17" y1="6" x2="21" y2="6"/><line x1="8" y1="2" x2="16" y2="2"/></symbol>
 <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
 <symbol id="icon-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/></symbol>
+<symbol id="icon-sort" viewBox="0 0 24 24"><line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/><polyline points="17,15 20,18 23,15"/><line x1="20" y1="6" x2="20" y2="18"/></symbol>
 <symbol id="icon-file-text" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></symbol>
 <symbol id="icon-file-kmz" viewBox="0 0 512 384">
     <rect x="8" y="8" width="496" height="368" rx="48" fill="#ffffff" stroke="#555555" stroke-width="16" stroke-linejoin="round"/>
@@ -168,17 +170,49 @@
 </div>
 
 <div id="layers-view" class="view active">
-    <div class="layers-section">
-        <h2 class="section-title">Layers</h2>
-        <div class="active-layers-list" id="active-layers"></div>
-    </div>
-    <div class="library-section">
-        <div class="tab-bar">
-            <button class="tab-btn active" onclick="switchTab('kmz',event)">Maps Library</button>
-            <button class="tab-btn" onclick="switchTab('basemap',event)">Basemap</button>
+    <!-- Sticky Header -->
+    <div class="layers-sticky-header">
+        <div class="search-sort-bar">
+            <svg class="icon search-icon"><use href="#icon-search"></use></svg>
+            <input type="text" id="layer-search-input" placeholder="Cari layer..." autocomplete="off">
+            <button type="button" class="sort-btn" id="btn-layer-sort" aria-label="Urutkan Layer" title="Urutkan Layer">
+                <svg class="icon"><use href="#icon-sort"></use></svg>
+            </button>
         </div>
-        <div class="library-content" id="library-content"></div>
     </div>
+
+    <!-- Scrollable Content Area -->
+    <div class="layers-scroll-content">
+        <!-- ZONA A: BASEMAP (Compact Horizontal) -->
+        <div class="basemap-zone">
+            <h3 class="zone-label">BASEMAP</h3>
+            <div class="basemap-list" id="basemap-list"></div>
+        </div>
+
+        <!-- Divider Visual -->
+        <div class="layers-divider"></div>
+
+        <!-- ZONA B: OPERATIONAL LAYERS -->
+        <div class="operational-zone">
+            <div class="zone-header">
+                <h3 class="zone-label">OPERATIONAL LAYERS</h3>
+                <span class="zone-count" id="op-layer-count"></span>
+            </div>
+            <div class="op-layer-list" id="op-layer-list"></div>
+            <div class="empty-state" id="op-empty-state" style="display:none;">
+                <p>Belum ada layer operasional.</p>
+                <small>Tap tombol + di bawah untuk impor KMZ/KML/PDF/SHP</small>
+            </div>
+        </div>
+
+        <!-- Spacer untuk Bottom Nav & FAB -->
+        <div class="layers-bottom-spacer"></div>
+    </div>
+
+    <!-- FAB: Tambah Operational Layer -->
+    <button type="button" class="fab-add-layer" onclick="triggerLayerImport()" aria-label="Tambah Peta" title="Tambah Peta">
+        <svg class="icon"><use href="#icon-plus"></use></svg>
+    </button>
 </div>
 
 <div id="points-view" class="view">
