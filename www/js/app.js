@@ -8,6 +8,7 @@ let activeLayers={}, scannedKmzFiles=[], defaultDirHandle=null, mapCollection=[]
 let polygonStyleTarget=null;
 
 let selectedNotebookId = null;
+let previewNotebookId = null;
 let editingPointIndex = null;
 let modalBackStatePushed = false;
 let suppressNextBackPopstate = false;
@@ -1515,8 +1516,32 @@ function switchNotebook(mapId){
     refreshActivePointsLayer();
 }
 
+function enterPreviewMode(notebookId, notebookName){
+    previewNotebookId=notebookId;
+    const indicator=document.getElementById('preview-indicator');
+    const nameEl=document.getElementById('preview-notebook-name');
+    if(indicator&&nameEl){
+        const cleanName=String(notebookName||'').replace(/\.[^/.]+$/,'');
+        nameEl.textContent='PREVIEW: '+cleanName;
+        indicator.style.display='flex';
+    }
+    const fab=document.querySelector('.fab-add-feature');
+    if(fab)fab.style.display='none';
+    renderPointsView();
+}
+
+function exitPreviewMode(){
+    previewNotebookId=null;
+    const indicator=document.getElementById('preview-indicator');
+    if(indicator)indicator.style.display='none';
+    const fab=document.querySelector('.fab-add-feature');
+    if(fab)fab.style.display='flex';
+    switchNotebook(selectedNotebookId);
+}
+
 // ===== POINT MANAGEMENT =====
 async function movePoint(i){
+    if(previewNotebookId!==null)return showNotification('Mode Read-Only');
     const am=getActiveMap();if(!am)return;
     const f=am.geojson?.features[i];if(!f)return;
     const others=mapCollection.filter(m=>m.isActive&&m.id!==am.id);
@@ -1550,6 +1575,7 @@ function formatTanggal(d){
 }
 
 function openPointEdit(i){
+    if(previewNotebookId!==null)return showNotification('Mode Read-Only');
     const am=getActiveMap();if(!am)return;
     const f=am.geojson?.features[i];if(!f)return;
     backExitRequestedUntil=0;
@@ -2467,6 +2493,7 @@ async function loadPointThumbnails(){
 }
 
 function addPointFromCrosshair(){
+    if(previewNotebookId!==null)return showNotification('Mode Read-Only');
     const am=getActiveMap();if(!am){alert('Aktifkan peta terlebih dahulu.');return;}
     const c=map.getCenter();
     const name=prompt('Nama titik:','Waypoint '+waypointCount);if(!name)return;
@@ -2509,6 +2536,7 @@ function flyToPoint(i) {
 }
 
 async function deletePoint(i){
+    if(previewNotebookId!==null)return showNotification('Mode Read-Only');
     const am=getActiveMap();if(!am)return false;
     if(!confirm('Hapus titik ini?'))return false;
     const removed=am.geojson.features[i];
@@ -2519,6 +2547,7 @@ async function deletePoint(i){
 }
 
 async function clearAllPoints(){
+    if(previewNotebookId!==null)return showNotification('Mode Read-Only');
     const am=getActiveMap();if(!am)return;
     const c=am.geojson?.features?.length||0;
     if(!c){alert('Tidak ada titik.');return;}
@@ -3277,6 +3306,8 @@ window.handleFallbackFolderSelect = handleFallbackFolderSelect;
 window.selectPhotoFolder = selectPhotoFolder;
 window.savePhotoStorageMode = savePhotoStorageMode;
 window.switchNotebook = switchNotebook;
+window.enterPreviewMode = enterPreviewMode;
+window.exitPreviewMode = exitPreviewMode;
 window.addPointFromCrosshair = addPointFromCrosshair;
 window.exportPoints = exportPoints;
 window.clearAllPoints = clearAllPoints;

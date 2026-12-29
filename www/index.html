@@ -216,22 +216,73 @@
 </div>
 
 <div id="points-view" class="view">
-    <div style="padding:12px 16px; background:#e2e2e2; border-bottom:2px solid #a0a0a0; flex-shrink:0;">
-        <h2 class="section-title" style="margin-bottom:4px;">📝 Map Features</h2>
-        <select id="notebook-select" onchange="switchNotebook(this.value)" style="width:100%;padding:8px;border-radius:4px;border:1px solid #aaa;font-size:13px;margin-bottom:4px;"></select>
-        <div style="font-size:12px; color:#666;" id="points-map-name">Pilih peta terlebih dahulu</div>
-    </div>
-    <div style="padding:12px 16px; flex-shrink:0;">
-        <div class="points-toolbar">
-            <button class="success" onclick="addPointFromCrosshair()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-plus"></use></svg> Tambah</button>
-            <button onclick="openExportDialog()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-download"></use></svg> Export</button>
-            <button onclick="importBackup()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-upload"></use></svg> Import</button>
-            <button class="danger" onclick="clearAllPoints()"><svg class="icon" style="width:16px;height:16px;"><use href="#icon-trash"></use></svg> Hapus Semua</button>
+    <!-- Header Area: Sticky & Contextual -->
+    <div class="pv-header-area">
+        <!-- Notebook Selector (Horizontal Scroll) -->
+        <div class="notebook-selector" id="nb-selector"></div>
+
+        <!-- Preview Mode Indicator -->
+        <div id="preview-indicator" class="preview-indicator" style="display:none;">
+            <div class="preview-badge">
+                <span>👁️</span>
+                <span id="preview-notebook-name">PREVIEW:</span>
+                <span class="readonly-tag">[READ-ONLY]</span>
+            </div>
+            <button type="button" class="btn-exit-preview" onclick="exitPreviewMode()" title="Kembali ke Notebook Aktif">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                Kembali
+            </button>
+        </div>
+
+        <!-- Search & Global Actions Bar -->
+        <div class="search-action-bar">
+            <div class="search-box">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-search"></use></svg>
+                <input type="text" id="pv-search-input" placeholder="Cari fitur..." autocomplete="off">
+            </div>
+            <button type="button" class="icon-btn" id="btn-pv-sort" title="Urutkan" aria-label="Urutkan fitur">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sort"></use></svg>
+            </button>
+            <div class="pv-menu-anchor">
+                <button type="button" class="icon-btn" id="btn-pv-global-menu" title="Opsi Notebook" aria-label="Opsi Notebook">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                </button>
+                <div id="pv-global-popup" class="pv-popup" style="display:none;">
+                    <div class="popup-item" onclick="exportCurrentNotebook()">📤 Export Data</div>
+                    <div class="popup-item" onclick="importToCurrentNotebook()">📥 Import / Restore</div>
+                    <div class="popup-divider"></div>
+                    <div class="popup-item danger" onclick="confirmDeleteAll()">🗑️ Hapus Semua Fitur</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Summary Statistics -->
+        <div class="feature-summary" id="feature-summary">
+            <button type="button" class="stat-chip active" data-type="all" onclick="filterByType('all')">
+                <span>Semua</span> <span class="stat-count" id="stat-count-all">0</span>
+            </button>
+            <button type="button" class="stat-chip" data-type="point" onclick="filterByType('point')">
+                <span class="stat-icon">📍</span> <span class="stat-count" id="stat-count-point">0</span>
+            </button>
+            <button type="button" class="stat-chip" data-type="line" onclick="filterByType('line')">
+                <span class="stat-icon">╱</span> <span class="stat-count" id="stat-count-line">0</span>
+            </button>
+            <button type="button" class="stat-chip" data-type="polygon" onclick="filterByType('polygon')">
+                <span class="stat-icon">⬠</span> <span class="stat-count" id="stat-count-polygon">0</span>
+            </button>
+            <button type="button" class="stat-chip" data-type="photo" onclick="filterByType('photo')">
+                <span class="stat-icon">📷</span> <span class="stat-count" id="stat-count-photo">0</span>
+            </button>
         </div>
     </div>
-    <div class="points-list-container" id="points-list-container">
-        <div class="empty-points">📭 Belum ada titik. Tambahkan titik dari peta atau klik "Tambah"</div>
-    </div>
+
+    <!-- Scrollable Features List -->
+    <div class="pv-content-list" id="pv-list-container"></div>
+
+    <!-- Floating Action Button -->
+    <button type="button" class="fab-add-feature" onclick="openQuickAddModal()" aria-label="Tambah Fitur" title="Tambah Titik">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+    </button>
 </div>
 
 <div class="modal-overlay" id="settings-modal" onclick="if(event.target===this)closeSettings()">
