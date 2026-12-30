@@ -11,7 +11,7 @@ if(cfg.types){if(!cfg.pinsAdded)cfg.types=Object.assign({},OLD_PINS,cfg.types);}
 else Object.assign(POINT_TYPES,OLD_PINS);
 cfg.pinsAdded=true;
 applyTypes();
-const ICONS=['pin','📍','📌','🚩','🏁','⭐','❌','✅','⚠️','🌳','🌴','🌾','🌱','🪵','🏠','🏢','🏫','🕌','⛪','🏭','⛺','🚧','🛣️','🌉','💧','🌊','⛰️','🔥','📷','🚗','🏍️','🚤','🐄','🐟','⚡','🗼','🪨','⚰️'];
+const ICONS=['pin','📍','📌','🚩','🏁','⭐','❌','✅','⚠️','🌳','🌴','🌾','🌱','🪵','🏠','🏛️','🏢','🏫','🕌','⛪','🏭','⛺','🚧','🛣️','🌉','💧','🌊','⛰️','🔥','📷','🚗','🏍️','🚤','🐄','🐟','⚡','🗼','🪨','⚰️'];
 const iconName=e=>e==='pin'?'Pin':e;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 

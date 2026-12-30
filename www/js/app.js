@@ -1653,10 +1653,10 @@ async function savePointEdit(){
 // ===== JENIS TITIK =====
 const POINT_TYPES={
     umum:{label:'Umum',emoji:'📍',color:'#546e7a'},
+    Pinx:{label:'Pinx',emoji:'📌',color:'#f9a825'},
     patok:{label:'Patok',emoji:'🚩',color:'#e53935'},
     pohon:{label:'Pohon',emoji:'🌳',color:'#2e7d32'},
     bangunan:{label:'Bangunan',emoji:'🏠',color:'#6d4c41'},
-    jalan:{label:'Jalan',emoji:'🚧',color:'#f9a825'},
     air:{label:'Air',emoji:'💧',color:'#1e88e5'},
     bahaya:{label:'Bahaya',emoji:'⚠️',color:'#ef6c00'},
     penting:{label:'Penting',emoji:'⭐',color:'#8e24aa'}
@@ -1668,8 +1668,24 @@ function pointGlyph(t,size){
     return String(t.emoji).replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';');
 }
 function pointTypeIcon(type){
-    const t=POINT_TYPES[type],bottom=t.emoji==='pin'||t.emoji==='📍';
-    return L.divIcon({className:'',html:'<div class="point-marker">'+pointGlyph(t,32)+'</div>',iconSize:[32,32],iconAnchor:[16,bottom?30:16],popupAnchor:[0,bottom?-28:-16]});
+    const t=POINT_TYPES[type];
+
+    const anchors={
+        umum:[16,30],
+        pohon:[16,30],
+        Pinx:[4,30],
+        patok:[9,30]
+    };
+
+    const anchor=anchors[type]||[16,16];
+
+    return L.divIcon({
+        className:'',
+        html:'<div class="point-marker">'+pointGlyph(t,32)+'</div>',
+        iconSize:[32,32],
+        iconAnchor:anchor,
+        popupAnchor:[0,-anchor[1]]
+    });
 }
 function renderPointTypePicker(){
     document.getElementById('pe-type-picker').innerHTML=Object.entries(POINT_TYPES).map(([k,t])=>

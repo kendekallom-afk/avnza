@@ -860,15 +860,17 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: ro
 .feat-card {
     background: #fff;
     border-radius: 14px;
-    padding: 12px;
+    /* Padding kanan 52px memberi ruang aman agar teks tidak tertimpa tombol (44px + 8px jarak) */
+    padding: 12px 52px 12px 12px; 
     margin-bottom: 10px;
     display: flex;
     align-items: center;
     gap: 12px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-    position: relative;
+    position: relative; /* Wajib ada sebagai patokan tombol */
     cursor: pointer;
     transition: transform 0.1s ease, background 0.15s ease;
+    overflow: hidden; /* Memastikan sudut tombol mengikuti radius 14px kartu */
 }
 .feat-card:active { transform: scale(0.99); background: #f8f9fa; }
 
@@ -953,18 +955,26 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: ro
 
 /* Item Overflow Menu Button */
 .item-menu-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
+    /* Keluarkan dari alur padding dan tempelkan penuh dari atas ke bawah */
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+
+    width: 44px;
+    height: auto; /* Biarkan top: 0 dan bottom: 0 yang menentukan tingginya */
+    min-height: unset; /* Hapus batasan min-height 44px */
+
+    border-radius: 0;
     background: transparent;
     border: none;
     color: #6c757d;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: center;     /* SVG tetap di tengah vertikal */
+    justify-content: center; /* SVG tetap di tengah horizontal */
     cursor: pointer;
-    flex-shrink: 0;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
 }
 .item-menu-btn:active { background: rgba(0,0,0,0.08); }
 .item-menu-btn svg { width: 18px; height: 18px; fill: currentColor; }

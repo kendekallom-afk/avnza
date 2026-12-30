@@ -1,0 +1,85 @@
+// Fungsi untuk mendapatkan target notebook yang benar saat add point dari Map
+function getTargetNotebookForNewFeature() {
+    // 1. PRIORITAS UTAMA: Top-most active layer di Map View
+    // Asumsi: activeLayers adalah object/array yang merepresentasikan layer aktif di peta
+    // Anda perlu menyesuaikan dengan struktur data activeLayers Anda yang sebenarnya
+    if (activeLayers && Object.keys(activeLayers).length > 0) {
+        // Ambil keys dan urutkan berdasarkan z-index atau order render
+        // Jika activeLayers adalah object, kita butuh cara tahu urutan rendernya
+        // Opsi A: Jika ada property 'zIndex' atau 'order'
+        const sortedLayerIds = Object.keys(activeLayers).sort((a, b) => {
+            return (activeLayers[b].zIndex || 0) - (activeLayers[a].zIndex || 0);
+        });
+        
+        // Atau Opsi B: Jika urutan insertion = urutan render (stack LIFO)
+        // const sortedLayerIds = Object.keys(activeLayers).reverse();
+        
+        const topLayerId = sortedLayerIds[0];
+        if (topLayerId && activeLayers[topLayerId]) {
+            // Kembalikan ID map/notebook yang sesuai dengan top layer ini
+            // Anda mungkin perlu mapping dari layerId ke mapId/notebookId
+            return activeLayers[topLayerId].mapId || topLayerId; 
+        }
+    }
+
+    // 2. FALLBACK: Notebook yang sedang dipilih di Features View
+    if (currentActiveNotebookId) {
+        return currentActiveNotebookId;
+    }
+
+    // 3. FALLBACK TERAKHIR: Tidak ada target valid
+    return null;
+}
+
+// Modifikasi fungsi addWaypointAtReticle() existing Anda
+function addWaypointAtReticle() {
+    map.stop(); // Hentikan interaksi peta sementara
+    const c = getCrosshairLatLng() || map.getCenter();
+    
+    // GUNAKAN FUNGSI BARU INI UNTUK MENENTUKAN TARGET
+    const targetMapId = getTargetNotebookForNewFeature();
+    
+    if (!targetMapId) {
+        showNotification('⚠️ Aktifkan peta terlebih dahulu untuk menambahkan titik.', 3000);
+        return;
+    }
+
+    // Cari objek map/notebook berdasarkan ID
+    const targetMap = mapCollection.find(m => m.id === targetMapId);
+    
+    if (!targetMap) {
+        showNotification('⚠️ Peta target tidak ditemukan.', 3000);
+        return;
+    }
+
+    // Prompt nama (opsional, bisa juga auto-generate)
+    const name = prompt('Nama titik:', `Waypoint ${waypointCount}`);
+    if (!name) return; // User cancel
+
+    // Pastikan geojson structure ada
+    if (!targetMap.geojson) targetMap.geojson = { type: 'FeatureCollection', features: [] };
+
+    // Tambahkan feature
+    targetMap.geojson.features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+        properties: {
+            name: name,
+            note: '',
+            timestamp: new Date().toISOString(),
+            pointType: 'waypoint' // sesuaikan dengan sistem jenis titik Anda
+        }
+    });
+
+    // Simpan ke DB dan update UI
+    saveMapToDB(targetMap).then(() => {
+        waypointCount++;
+        renderPointsView(); // Refresh list jika notebook target sedang aktif
+        renderLibraryContent(); // Refresh library jika perlu
+        refreshActivePointsLayer(); // Update tampilan titik di peta
+        showNotification(`✅ Titik "${name}" ditambahkan ke ${targetMap.name}`);
+    }).catch(err => {
+        console.error('Gagal simpan titik:', err);
+        showNotification('❌ Gagal menyimpan titik.', 3000);
+    });
+}
